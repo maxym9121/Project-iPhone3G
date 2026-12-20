@@ -30,7 +30,7 @@ def decode(raw,pc):
 
 def scan(img):
     code={k for k,(_,_,_,f) in img.sections.items() if f&0x80000400}
-    need("__text" in code and code<={"__text","__stub_helper","__symbolstub1"},"unknown code "+str(code))
+    need("__text" in code and code<={"__text","__stub_helper","__symbolstub1","__picsymbolstub4"},"unknown code "+str(code))
     for _,desc,t in img.syms.values():
         if t&14: need(not desc&8,"Thumb symbol")
     va,size,off,_=img.sections["__text"]
@@ -43,6 +43,12 @@ def scan(img):
         need(n>=36 and (n-36)%12==0,"helper")
         skip.update([p+28,p+32])
         skip.update(range(p+44,p+n,12))
+    if "__picsymbolstub4" in code:
+        _,n,p,_=img.sections["__picsymbolstub4"]
+        need(n%16==0,"PIC stub layout")
+        for i in range(p,p+n,16):
+            need(img.b[i:i+12]==bytes.fromhex("04c09fe50cc08fe000f09ce5"),"PIC stub")
+            skip.add(i+12)
     listing={}
     for name in sorted(code):
         a,n,p,_=img.sections[name]

@@ -68,6 +68,7 @@ class Image:
         self.deps, self.commands, self.segs = [], [], []
         self.sections,self.syms,self.imports,self.exports = {},{},{},set()
         self.install = None
+        self.vm=[]
         self.entry = self.target = self.signature = None
         self.literals = []
         p = header+28
@@ -82,6 +83,7 @@ class Image:
             if cmd==1:
                 va,vs,off,sz,_,prot,num = unpack_from("<7I",c,24)
                 need(off+sz<=len(b) and n==56+68*num, "segment range")
+                self.vm.append((va,vs))
                 self.segs.append((va,off,sz,prot))
                 for i in range(num):
                     name,seg,a,l,o,_,_,_,flags = unpack_from("<16s16s7I",c,56+68*i)

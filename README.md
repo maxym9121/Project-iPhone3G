@@ -21,3 +21,6 @@
 
 ## Stage 1.2
 [Инструментарий](TOOLCHAIN.md) · [Аудит](ABI_VALIDATION.md) · [Системные API](SDK_COMPATIBILITY.md). Минимальные диагностические приложения находятся в diagnostics/. Их пакеты создаются локально. Mini сохранён отдельно.
+
+
+[Работа с системными образами](SYSTEM_IMAGES.md) · [Проверка на телефоне](DEVICE_TEST_PLAN.md) · [Источники инструментов и CI](TOOLCHAIN_SECURITY.md)

@@ -1,0 +1,4 @@
+{
+  "Numbers":{"kind":"dynamic","sources":["numbers.c"]},
+  "Routines":{"kind":"dynamic","sources":["routines.c","pid.s"],"deps":["Numbers"]}
+}
