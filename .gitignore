@@ -1,0 +1,7 @@
+out/
+.local/
+*.exe
+*.obj
+__pycache__/
+zig-index.json
+*.bundle
