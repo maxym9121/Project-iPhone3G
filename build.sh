@@ -15,7 +15,7 @@ compile() {
 }
 compile out/hello hello.c
 compile out/bench bench.c
-compile out/Lab main.m -lobjc -framework Foundation -framework UIKit -framework CoreGraphics
+compile out/Lab main.m -lobjc -framework Foundation -framework UIKit -framework CoreGraphics -framework QuartzCore
 install out/Lab out/Lab.app/Lab
 python3 - <<'PY'
 import plistlib
@@ -25,4 +25,5 @@ with open('out/Lab.app/Info.plist','wb') as f:
         MinimumOSVersion='4.2',UIDeviceFamily=[1]),f)
 PY
 tar -C out -czf out/Lab.tar.gz Lab.app hello bench
+
 

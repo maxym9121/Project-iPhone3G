@@ -6,3 +6,6 @@
 
 ## 2
 gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.exe > out/windows.csv. На телефоне ./bench > phone.csv и забрать по USB SSH. UI пишет Documents/ui.csv через 250 тиков, также NSLog. Проверить права каталога на устройстве.
+
+## 3
+Открыть preview.html на ПК. В Lab сменить тему и прокрутить 1000 строк, выбрать карточку и вызвать диалог.

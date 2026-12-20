@@ -1,0 +1,25 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Лаборатория • 320 × 480</title>
+<style>
+body{background:#242935;font:16px system-ui;display:grid;place-items:center;min-height:95vh}
+main{width:320px;height:480px;background:#eff2f8;color:#18213c;border-radius:12px;overflow:hidden;transition:.22s}
+main.dark{background:#121729;color:white;--card:#252d44}
+header{padding:18px 14px;font-weight:bold}input{float:right;accent-color:#326bee}
+section{overflow:auto;height:422px}article{position:relative;height:60000px}
+button{color:inherit;background:var(--card,white);border:none;border-radius:9px;font:inherit;width:94%;margin:4px 3%;height:52px;text-align:left;padding-left:14px;cursor:pointer}
+article button{position:absolute}button:hover{background:#2857cb;color:white}
+</style><main><header>Лаборатория <label style="float:right">Тёмная тема<input type=checkbox></label></header><section><article></article></section></main>
+<script>
+const q=s=>document.querySelector(s),list=q('section'), rows=q('article')
+q('input').onchange=e=>q('main').classList.toggle('dark',e.target.checked)
+function draw(){
+ rows.replaceChildren()
+ const first=Math.floor(list.scrollTop/60)
+ for(let i=first;i<Math.min(first+9,1000);i++){
+  let b=document.createElement('button')
+  b.style.top=i*60+'px';b.textContent='Карточка '+(i+1)
+  b.onclick=()=>alert(b.textContent+' из 1000')
+  rows.append(b)
+ }
+}
+list.onscroll=draw;draw()
+</script></html>
