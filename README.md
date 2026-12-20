@@ -15,5 +15,5 @@
 
 [Макет на ПК](preview.html) открывается без сети. Сборка для iOS экспериментальная.
 
-## История
-Создание .git в корне закрыто песочницей. Для текущей рабочей копии использовать git --git-dir=out/history --work-tree=. log --oneline. Перенос в новый каталог с обычной .git через git clone Project-iPhone3G.bundle phone-copy. Bundle содержит исходники, без результатов out/.
+## Stage 1.1
+[Сборка ARMv6 и установка](native/README.md) · [Mini.app и hello](release/Mini.zip) · [Пакет DEB](release/legacy-mini_1.1-1_iphoneos-arm.deb). Восстановлены шесть исходных коммитов в обычном Git-репозитории. Исторический bundle охватывает только этапы 0–5.

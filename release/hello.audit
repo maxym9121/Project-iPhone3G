@@ -1,0 +1,40 @@
+hello MH_EXECUTE ARM 12 subtype 6 iOS 4.2.1 entry 0x7f6c
+commands 0x1 0x1 0x1 0x1 0x80000022 0x2 0xb 0xe 0x1b 0x25 0x5 0xc 0x26 0x29 0x1d
+ad hoc SHA1 v20400, 9 pages, CDHash cde29e31e670954434296986249e8e7a7fb91c65
+/usr/lib/libSystem.B.dylib
+bind information:
+segment section          address        type    addend dylib            symbol
+__DATA  __nl_symbol_ptr  0x00008008    pointer      0 libSystem        dyld_stub_binder
+lazy binding information (from lazy_bind part of dyld info):
+segment section          address    index  dylib            symbol
+__DATA  __lazy_symbol    0x00008000 0x0000 libSystem        _exit
+__DATA  __lazy_symbol    0x00008004 0x000C libSystem        _puts
+
+27 A32 instructions
+00007f6c mov r7, #0
+00007f70 ldr r0, [sp]
+00007f74 add r1, sp, #4
+00007f78 bic sp, sp, #7
+00007f7c bl #0x7f88
+00007f80 bl #0x7ff8
+00007f84 b #0x7f84
+00007f88 push {r7, lr}
+00007f8c mov r7, sp
+00007f90 ldr r0, [pc, #0xc]
+00007f94 add r0, pc, r0
+00007f98 bl #0x7ffc
+00007f9c lsr r0, r0, #0x1f
+00007fa0 pop {r7, pc}
+00007fa8 str ip, [sp, #-4]!
+00007fac ldr ip, [pc, #0x10]
+00007fb0 add ip, pc, ip
+00007fb4 str ip, [sp, #-4]!
+00007fb8 ldr ip, [pc, #8]
+00007fbc add ip, pc, ip
+00007fc0 ldr pc, [ip]
+00007fcc ldr ip, [pc]
+00007fd0 b #0x7fa8
+00007fd8 ldr ip, [pc]
+00007fdc b #0x7fa8
+00007ff8 ldr pc, [pc]
+00007ffc ldr pc, [pc]

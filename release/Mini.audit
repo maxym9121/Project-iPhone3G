@@ -1,0 +1,171 @@
+Mini MH_EXECUTE ARM 12 subtype 6 iOS 4.2.1 entry 0x7c38
+commands 0x1 0x1 0x1 0x1 0x80000022 0x2 0xb 0xe 0x1b 0x25 0x5 0xc 0xc 0xc 0xc 0x26 0x29 0x1d
+ad hoc SHA1 v20400, 9 pages, CDHash 4794c9f408c9d5e30f30c03d1d65df83e68dcaed
+/usr/lib/libSystem.B.dylib
+/usr/lib/libobjc.A.dylib
+/System/Library/Frameworks/Foundation.framework/Foundation
+/System/Library/Frameworks/UIKit.framework/UIKit
+bind information:
+segment section          address        type    addend dylib            symbol
+__DATA  __nl_symbol_ptr  0x0000800C    pointer      0 libSystem        dyld_stub_binder
+__DATA  __objc_data      0x000080D4    pointer      0 libobjc          __objc_empty_cache
+__DATA  __objc_data      0x000080E8    pointer      0 libobjc          __objc_empty_cache
+__DATA  __objc_classrefs 0x000080C8    pointer      0 Foundation       _OBJC_CLASS_$_NSAutoreleasePool
+__DATA  __objc_data      0x000080E4    pointer      0 Foundation       _OBJC_CLASS_$_NSObject
+__DATA  __objc_classrefs 0x000080C0    pointer      0 Foundation       _OBJC_CLASS_$_NSString
+__DATA  __objc_data      0x000080CC    pointer      0 Foundation       _OBJC_METACLASS_$_NSObject
+__DATA  __objc_data      0x000080D0    pointer      0 Foundation       _OBJC_METACLASS_$_NSObject
+__DATA  __objc_classrefs 0x000080C4    pointer      0 UIKit            _OBJC_CLASS_$_UIColor
+__DATA  __objc_classrefs 0x000080BC    pointer      0 UIKit            _OBJC_CLASS_$_UILabel
+__DATA  __objc_classrefs 0x000080B8    pointer      0 UIKit            _OBJC_CLASS_$_UIWindow
+lazy binding information (from lazy_bind part of dyld info):
+segment section          address    index  dylib            symbol
+__DATA  __lazy_symbol    0x00008000 0x0000 UIKit            _UIApplicationMain
+__DATA  __lazy_symbol    0x00008004 0x0019 libSystem        _exit
+__DATA  __lazy_symbol    0x00008008 0x0025 libobjc          _objc_msgSend
+
+144 A32 instructions
+00007c38 mov r7, #0
+00007c3c ldr r0, [sp]
+00007c40 add r1, sp, #4
+00007c44 bic sp, sp, #7
+00007c48 bl #0x7e0c
+00007c4c bl #0x7ff8
+00007c50 b #0x7c50
+00007c54 push {r4, r5, r7, lr}
+00007c58 add r7, sp, #8
+00007c5c push {sl, fp}
+00007c60 sub sp, sp, #8
+00007c64 ldr r4, [pc, #0x14c]
+00007c68 ldr r4, [pc, r4]
+00007c6c ldr r0, [pc, #0x148]
+00007c70 mov r1, r4
+00007c74 ldr r0, [pc, r0]
+00007c78 bl #0x7ffc
+00007c7c ldr r5, [pc, #0x13c]
+00007c80 mov fp, #0x3f00000
+00007c84 mov sl, #0x3a00000
+00007c88 orr fp, fp, #0x40000000
+00007c8c ldr r5, [pc, r5]
+00007c90 mov r2, #0
+00007c94 mov r3, #0
+00007c98 mov r1, r5
+00007c9c orr sl, sl, #0x40000000
+00007ca0 strd sl, fp, [sp]
+00007ca4 bl #0x7ffc
+00007ca8 ldr r1, [pc, #0x114]
+00007cac add r1, pc, r1
+00007cb0 str r0, [r1]
+00007cb4 ldr r0, [pc, #0x10c]
+00007cb8 mov r1, r4
+00007cbc ldr r0, [pc, r0]
+00007cc0 bl #0x7ffc
+00007cc4 mov r1, r5
+00007cc8 mov r2, #0
+00007ccc mov r3, #0
+00007cd0 strd sl, fp, [sp]
+00007cd4 bl #0x7ffc
+00007cd8 ldr r2, [pc, #0xec]
+00007cdc mov r4, r0
+00007ce0 ldr r0, [pc, #0xe8]
+00007ce4 add r2, pc, r2
+00007ce8 ldr r0, [pc, r0]
+00007cec ldr r1, [pc, #0xe0]
+00007cf0 ldr r1, [pc, r1]
+00007cf4 bl #0x7ffc
+00007cf8 ldr r1, [pc, #0xd8]
+00007cfc mov r2, r0
+00007d00 mov r0, r4
+00007d04 ldr r1, [pc, r1]
+00007d08 bl #0x7ffc
+00007d0c ldr r1, [pc, #0xc8]
+00007d10 mov r0, r4
+00007d14 mov r2, #1
+00007d18 ldr r1, [pc, r1]
+00007d1c bl #0x7ffc
+00007d20 ldr r1, [pc, #0xb8]
+00007d24 ldr r1, [pc, r1]
+00007d28 ldr r0, [pc, #0xb4]
+00007d2c ldr r0, [pc, r0]
+00007d30 bl #0x7ffc
+00007d34 ldr r1, [pc, #0xac]
+00007d38 mov r2, r0
+00007d3c mov r0, r4
+00007d40 ldr r1, [pc, r1]
+00007d44 bl #0x7ffc
+00007d48 ldr r1, [pc, #0x9c]
+00007d4c ldr r1, [pc, r1]
+00007d50 ldr r0, [pc, #0x98]
+00007d54 ldr r0, [pc, r0]
+00007d58 bl #0x7ffc
+00007d5c ldr r1, [pc, #0x90]
+00007d60 mov r2, r0
+00007d64 mov r0, r4
+00007d68 ldr r1, [pc, r1]
+00007d6c bl #0x7ffc
+00007d70 ldr r1, [pc, #0x80]
+00007d74 mov r2, r4
+00007d78 ldr r1, [pc, r1]
+00007d7c ldr r0, [pc, #0x78]
+00007d80 ldr r0, [pc, r0]
+00007d84 bl #0x7ffc
+00007d88 ldr r1, [pc, #0x70]
+00007d8c mov r0, r4
+00007d90 ldr r1, [pc, r1]
+00007d94 bl #0x7ffc
+00007d98 ldr r1, [pc, #0x64]
+00007d9c ldr r1, [pc, r1]
+00007da0 ldr r0, [pc, #0x60]
+00007da4 ldr r0, [pc, r0]
+00007da8 bl #0x7ffc
+00007dac sub sp, r7, #0x10
+00007db0 pop {sl, fp}
+00007db4 pop {r4, r5, r7, pc}
+00007e0c push {r4, r5, r6, r7, lr}
+00007e10 add r7, sp, #0xc
+00007e14 mov r4, r1
+00007e18 ldr r1, [pc, #0x6c]
+00007e1c mov r5, r0
+00007e20 ldr r1, [pc, r1]
+00007e24 ldr r0, [pc, #0x64]
+00007e28 ldr r0, [pc, r0]
+00007e2c bl #0x7ffc
+00007e30 ldr r1, [pc, #0x5c]
+00007e34 ldr r1, [pc, r1]
+00007e38 bl #0x7ffc
+00007e3c ldr r2, [pc, #0x54]
+00007e40 mov r6, r0
+00007e44 ldr r0, [pc, #0x50]
+00007e48 add r2, pc, r2
+00007e4c ldr r0, [pc, r0]
+00007e50 ldr r1, [pc, #0x48]
+00007e54 ldr r1, [pc, r1]
+00007e58 bl #0x7ffc
+00007e5c mov r3, r0
+00007e60 mov r0, r5
+00007e64 mov r1, r4
+00007e68 mov r2, #0
+00007e6c bl #0x7ff4
+00007e70 ldr r1, [pc, #0x2c]
+00007e74 mov r4, r0
+00007e78 mov r0, r6
+00007e7c ldr r1, [pc, r1]
+00007e80 bl #0x7ffc
+00007e84 mov r0, r4
+00007e88 pop {r4, r5, r6, r7, pc}
+00007ea8 str ip, [sp, #-4]!
+00007eac ldr ip, [pc, #0x10]
+00007eb0 add ip, pc, ip
+00007eb4 str ip, [sp, #-4]!
+00007eb8 ldr ip, [pc, #8]
+00007ebc add ip, pc, ip
+00007ec0 ldr pc, [ip]
+00007ecc ldr ip, [pc]
+00007ed0 b #0x7ea8
+00007ed8 ldr ip, [pc]
+00007edc b #0x7ea8
+00007ee4 ldr ip, [pc]
+00007ee8 b #0x7ea8
+00007ff4 ldr pc, [pc, #4]
+00007ff8 ldr pc, [pc, #4]
+00007ffc ldr pc, [pc, #4]

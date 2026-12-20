@@ -15,3 +15,7 @@ gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.e
 
 ## 5
 После . ./host.ps1 запустить ./out/reader.exe https://example.org/ ca.pem --bookmark либо подать UTF-8 HTML на stdin без аргументов. До 512 КиБ входа и 128 КиБ текста, это не предел RSS. Использовать отдельную приватную папку: last.txt перезаписывается, history.txt и bookmarks.txt хранят полные адреса открытым текстом. Не вводить секретные URL. Для опциональной сборки net и reader указать CURL_PREFIX с include и lib статических ARMv6 libcurl и Mbed TLS без дополнительных зависимостей. Эти библиотеки не поставляются.
+
+
+## Stage 1.1
+Для hello и Mini использовать [проверенную сборку без Apple SDK](native/README.md). Старые инструкции раздела 1 относятся к экспериментальной Linux-сборке Lab.
