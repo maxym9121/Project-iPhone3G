@@ -1,0 +1,42 @@
+{
+  "System": [
+    "/usr/lib/libSystem.B.dylib",
+    "_exit _puts dyld_stub_binder _malloc _free _tmpfile _fputc _fgetc _fseek _fclose _socket _close _pthread_create _pthread_join"
+  ],
+  "objc": [
+    "/usr/lib/libobjc.A.dylib",
+    "_objc_msgSend __objc_empty_cache __objc_empty_vtable _objc_getClass _class_getName _sel_registerName _sel_getName"
+  ],
+  "Foundation": [
+    "/System/Library/Frameworks/Foundation.framework/Foundation",
+    "_OBJC_CLASS_$_NSObject _OBJC_CLASS_$_NSAutoreleasePool _OBJC_CLASS_$_NSString _OBJC_METACLASS_$_NSObject"
+  ],
+  "UIKit": [
+    "/System/Library/Frameworks/UIKit.framework/UIKit",
+    "_OBJC_CLASS_$_UIApplication _OBJC_CLASS_$_UIWindow _OBJC_CLASS_$_UILabel _OBJC_CLASS_$_UIColor _UIApplicationMain"
+  ],
+  "QuartzCore": [
+    "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+    "_OBJC_CLASS_$_CALayer"
+  ],
+  "OpenGLES": [
+    "/System/Library/Frameworks/OpenGLES.framework/OpenGLES",
+    "_OBJC_CLASS_$_EAGLContext _glGetString _glGetError"
+  ],
+  "CoreFoundation": [
+    "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+    "_CFStringCreateWithCString _CFStringGetLength _CFRelease"
+  ],
+  "CoreGraphics": [
+    "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+    "_CGColorSpaceCreateDeviceRGB _CGColorSpaceGetNumberOfComponents _CGColorSpaceRelease"
+  ],
+  "sqlite3": [
+    "/usr/lib/libsqlite3.dylib",
+    "_sqlite3_open _sqlite3_close _sqlite3_exec"
+  ],
+  "z": [
+    "/usr/lib/libz.1.dylib",
+    "_zlibVersion"
+  ]
+}

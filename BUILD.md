@@ -19,3 +19,7 @@ gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.e
 
 ## Stage 1.1
 Для hello и Mini использовать [проверенную сборку без Apple SDK](native/README.md). Старые инструкции раздела 1 относятся к экспериментальной Linux-сборке Lab.
+
+
+## Stage 1.2
+[Манифесты, сборка и проверки](TOOLCHAIN.md). В корне репозитория запустить python native/setup.py, затем python native/suite.py. В ходе работы использовался Python 3.13.9 x64.

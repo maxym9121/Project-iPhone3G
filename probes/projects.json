@@ -1,0 +1,5 @@
+{
+  "Arithmetic": {"kind":"static","sources":["math.cpp","vfp.s"]},
+  "Delta": {"kind":"dynamic","sources":["delta.mm"]},
+  "Calling": {"kind":"console","sources":["calling.c","identity.mm"],"deps":["Arithmetic","Delta"]}
+}

@@ -17,3 +17,7 @@
 
 ## Stage 1.1
 [Сборка ARMv6 и установка](native/README.md) · [Mini.app и hello](release/Mini.zip) · [Пакет DEB](release/legacy-mini_1.1-1_iphoneos-arm.deb). Восстановлены шесть исходных коммитов в обычном Git-репозитории. Исторический bundle охватывает только этапы 0–5.
+
+
+## Stage 1.2
+[Инструментарий](TOOLCHAIN.md) · [Аудит](ABI_VALIDATION.md) · [Системные API](SDK_COMPATIBILITY.md). Минимальные диагностические приложения находятся в diagnostics/. Их пакеты создаются локально. Mini сохранён отдельно.

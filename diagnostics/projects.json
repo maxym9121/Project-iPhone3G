@@ -1,0 +1,119 @@
+{
+  "ConsoleHello": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "ConsoleHello.c"
+    ],
+    "libs": []
+  },
+  "FoundationTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "FoundationTest.m"
+    ],
+    "libs": [
+      "objc",
+      "Foundation"
+    ]
+  },
+  "ObjectiveCRuntimeTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "ObjectiveCRuntimeTest.m"
+    ],
+    "libs": [
+      "objc",
+      "Foundation"
+    ]
+  },
+  "MemoryTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "MemoryTest.c"
+    ],
+    "libs": []
+  },
+  "ThreadTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "ThreadTest.c"
+    ],
+    "libs": []
+  },
+  "FileSystemTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "FileSystemTest.c"
+    ],
+    "libs": []
+  },
+  "SQLiteTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "SQLiteTest.c"
+    ],
+    "libs": [
+      "sqlite3"
+    ]
+  },
+  "SocketTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "SocketTest.c"
+    ],
+    "libs": []
+  },
+  "UIKitTest": {
+    "kind": "app",
+    "sources": [
+      "UIKitTest.m"
+    ],
+    "libs": [
+      "objc",
+      "Foundation",
+      "UIKit"
+    ]
+  },
+  "CoreGraphicsTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "CoreGraphicsTest.c"
+    ],
+    "libs": [
+      "CoreGraphics"
+    ]
+  },
+  "CoreAnimationTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "CoreAnimationTest.m"
+    ],
+    "libs": [
+      "objc",
+      "Foundation",
+      "QuartzCore"
+    ]
+  },
+  "OpenGLESTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "OpenGLESTest.m"
+    ],
+    "libs": [
+      "objc",
+      "Foundation",
+      "OpenGLES"
+    ]
+  }
+}
