@@ -9,3 +9,6 @@ gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.e
 
 ## 3
 Открыть preview.html на ПК. В Lab сменить тему и прокрутить 1000 строк, выбрать карточку и вызвать диалог.
+
+## 4
+В PowerShell выполнить . ./host.ps1 (точка с пробелом сохраняет PATH), затем python -m unittest. out/net.exe https://example.org/ путь-к-ca.pem 2> timings.csv. Использовать доверенный актуальный PEM. Запрос напрямую, редиректы запрещены. Сеть и TLS замеряются отдельно по фазам одного запроса. Для Linux gcc net.c -lcurl -o out/net, нужна libcurl >= 7.85.
