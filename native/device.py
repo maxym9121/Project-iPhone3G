@@ -5,6 +5,8 @@ from pathlib import Path
 import ipaddress
 import plistlib
 import re
+import shutil
+import sys
 import subprocess as sp
 
 TARGET=("iPhone1,2","4.2.1","8C148")
@@ -75,6 +77,12 @@ def remote(args):
     return sp.run(prefix+[TRANSFER],input=data,check=True)
 
 
+def apple_usb_ids(raw):
+    # Do not log instance paths or USB serial numbers. A VID is not a model.
+    return sorted(set(x.decode() for x in re.findall(
+        rb"VID_05AC&PID_[0-9A-F]{4}",raw.replace(b"\0",b"").upper())))
+
+
 def main():
     c=argparse.ArgumentParser()
     c.add_argument("action",choices="list info tunnel logs crash status install remove run".split())
@@ -88,6 +96,12 @@ def main():
         remote(args)
         return
     cmd=usb(args.action,args.udid)
+    if not shutil.which(cmd[0]):
+        if args.action=="list" and sys.platform=="win32" and shutil.which("pnputil.exe"):
+            raw=sp.check_output(["pnputil.exe","/enum-devices","/connected","/bus","USB","/deviceids"])
+            print("PnP only, idevice_id missing. Apple USB product IDs:",apple_usb_ids(raw))
+            return
+        raise SystemExit(f"Missing {cmd[0]} on PATH. See DEVICE_TEST_PLAN.md")
     if args.action=="info":
         info=plistlib.loads(sp.check_output(cmd))
         print({k:info.get(k) for k in ("ProductType","BuildVersion","ProductVersion")})
@@ -96,4 +110,8 @@ def main():
         if args.action=="crash":Path("out/crashes").mkdir(exist_ok=True,parents=True)
         sp.run(cmd,check=True)
 
-if __name__=="__main__":main()
+if __name__=="__main__":
+    try:
+        main()
+    except FileNotFoundError as e:
+        raise SystemExit(f"File or program unavailable: {e.filename}. See DEVICE_TEST_PLAN.md")

@@ -4,6 +4,10 @@ from types import SimpleNamespace
 import device
 
 class Device(unittest.TestCase):
+    def test_pnp(self):
+        raw="USB\\VID_05ac&PID_1234\\serial\nUSB\\VID_0000&PID_1111"
+        self.assertEqual(device.apple_usb_ids(raw.encode("utf-16le")),["VID_05AC&PID_1234"])
+        self.assertEqual(device.apple_usb_ids(b""),[])
     def test_tunnel(self):
         uid="0"*40
         self.assertIn("127.0.0.1",device.usb("tunnel",uid))

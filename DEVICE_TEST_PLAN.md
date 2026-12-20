@@ -2,7 +2,7 @@
 
 Без телефона проверены только построение команд, запрет внешнего адреса, проверка версии и явное подтверждение удаления через фикстуры. Проверенной версии libimobiledevice для 8C148 в этой среде нет. Нужны доверенный USB-хост с драйверами, [libimobiledevice](https://libimobiledevice.org/docs/libimobiledevice/1.3.0/index.html), [libusbmuxd](https://github.com/libimobiledevice/libusbmuxd/blob/master/docs/iproxy.1), установленный на телефоне SSH, проверенные ключи хоста и вход по ключу mobile и root. Не отключать проверку ключа хоста или TLS. Если старый lockdown не поддерживается, зафиксировать ошибку и использовать SSH по доверенной локальной сети. Восстановление и перепрошивку не выполнять.
 
-После [сборки](TOOLCHAIN.md) использовать из корня PowerShell с настроенным PYTHONPATH. Подставить свой UDID, не публиковать его.
+После [сборки](TOOLCHAIN.md) использовать из корня PowerShell с настроенным PYTHONPATH. Подставить свой UDID, не публиковать его. Если в Windows 11 нет idevice_id, list вызывает pnputil для подключённых USB и показывает только идентификаторы продуктов Apple. Этот режим не определяет модель, UDID, состояние доверия и версию ОС.
 
 ```powershell
 python native/device.py list
