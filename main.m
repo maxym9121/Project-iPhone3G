@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "latency.h"
 @interface Lab : NSObject <UIApplicationDelegate> {
     UIWindow *window;
 }
@@ -13,7 +14,7 @@
     label.text = @"Привет, iPhone 3G!";
     [window addSubview:label];
     [window makeKeyAndVisible];
-    return YES;
+    [[[[Pulse alloc] init] autorelease] start]; return YES;
 }
 - (void)dealloc { [window release]; [super dealloc]; }
 @end
@@ -23,3 +24,4 @@ int main(int argc, char **argv) {
     [pool drain];
     return result;
 }
+

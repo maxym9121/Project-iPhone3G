@@ -14,6 +14,7 @@ compile() {
   llvm-objdump-14 --macho --private-headers --dylibs-used --disassemble "$name" > "$name.audit"
 }
 compile out/hello hello.c
+compile out/bench bench.c
 compile out/Lab main.m -lobjc -framework Foundation -framework UIKit -framework CoreGraphics
 install out/Lab out/Lab.app/Lab
 python3 - <<'PY'
@@ -23,4 +24,5 @@ with open('out/Lab.app/Info.plist','wb') as f:
         CFBundleName='Lab',CFBundleVersion='1',CFBundlePackageType='APPL',
         MinimumOSVersion='4.2',UIDeviceFamily=[1]),f)
 PY
-tar -C out -czf out/Lab.tar.gz Lab.app hello
+tar -C out -czf out/Lab.tar.gz Lab.app hello bench
+
