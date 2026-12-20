@@ -1,2 +1,5 @@
 # Сборка
 Из корня проекта. На этой машине для Python использовать `& ~/miniconda3/python.exe`. Все результаты в out/.
+
+## 1
+ПК: python probe.py, python -m unittest, gcc hello.c -o out/hello.exe. Linux Ubuntu 22.04: bash setup.sh, затем SDK=/opt/iPhoneOS4.2.sdk bash build.sh. SDK предоставляет владелец. Сохранить .local/*.rev для фиксации версий, первая загрузка берёт HEAD. При несовместимости ld64 нужен старый релиз с armv6. check.py проверяет заголовки и контейнер подписи, подлинность не устанавливает. До переноса изучить out/*.audit. По доверенному USB SSH скопировать Lab.tar.gz в /var/tmp, распаковать там tar xzf Lab.tar.gz, выполнить ./hello. При отсутствии /Applications/Lab.app скопировать туда cp -R Lab.app /Applications/, выставить chown -R root:wheel /Applications/Lab.app и chmod 755 /Applications/Lab.app/Lab, запустить uicache от mobile, открыть Lab. Не заменять системные приложения.
