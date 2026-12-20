@@ -8,3 +8,14 @@ zig-index.json
 history.txt
 bookmarks.txt
 last.txt
+
+*.ipsw
+*.dmg
+*.sdk/
+*.dylib
+*.pem
+*.p12
+*.key
+.env*
+dyld_shared_cache*
+*.crash

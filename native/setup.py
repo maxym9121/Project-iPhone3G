@@ -31,6 +31,12 @@ with zipfile.ZipFile(archive) as z:
         if Path(member).parent.as_posix()=="cross/bin/all-apple/bin" and member.endswith((".dll",".exe")):
             z.extract(member,root)
 runtime=root/"runtime"
-if not all((runtime/pkg).is_dir() for pkg in ("capstone-5.0.6.dist-info","unicorn-2.1.4.dist-info")):
-    subprocess.run([sys.executable,"-m","pip","install","--only-binary=:all:","--target",str(runtime),
-                    "--upgrade","capstone==5.0.6","unicorn==2.1.4"],check=True)
+wheels=root/"wheels"
+wheels.mkdir(exist_ok=True)
+pip=[sys.executable,"-m","pip","--disable-pip-version-check"]
+locked=["--require-hashes","--only-binary=:all:","--no-deps","-r","native/requirements.txt"]
+if not all((wheels/name).exists() for name in ("capstone-5.0.6-py3-none-win_amd64.whl",
+        "unicorn-2.1.4-cp37-abi3-win_amd64.whl")):
+    subprocess.run(pip+["download","-d",str(wheels)]+locked,check=True)
+subprocess.run(pip+["install","--no-index","--find-links",str(wheels),
+                     "--upgrade","--target",str(runtime)]+locked,check=True)

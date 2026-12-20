@@ -26,3 +26,4 @@ if __name__=="__main__":
             raise ValueError(f"{config} changed: {set(a.items())^set(b.items())}")
         print(config,len(a),"repeatable packages")
     run("tests_platform")
+    run("tests_device")
