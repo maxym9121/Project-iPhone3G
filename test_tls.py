@@ -45,6 +45,13 @@ class TLS(unittest.TestCase):
                     threading.Thread(target=server.serve_forever,daemon=True).start()
                     url=f"https://localhost:{server.server_port}"
                     try:
+                        reader=Path("out/reader.exe").resolve()
+                        read=subprocess.run([reader,url,ca.resolve(),"--bookmark"],cwd=d,capture_output=True,timeout=10)
+                        self.assertEqual(read.returncode,0,read.stderr)
+                        self.assertEqual(read.stdout.strip(),b"Local test")
+                        self.assertEqual((Path(d)/"last.txt").read_text().strip(),"Local test")
+                        for filename in ["bookmarks.txt","history.txt"]:
+                            self.assertEqual((Path(d)/filename).read_text().splitlines()[-1],url)
                         for endpoint,trust,error in [(url,ca,None),(url,other,60),(url.replace("localhost","127.0.0.1"),ca,60),(url+"/big",ca,23),("http://localhost",ca,1)]:
                             r=subprocess.run(["out/net.exe",endpoint,trust],capture_output=True,timeout=10)
                             if error:
@@ -54,5 +61,6 @@ class TLS(unittest.TestCase):
                                 self.assertEqual(r.returncode,0,r.stderr)
                                 print(version.name,r.stderr.decode().strip())
                     finally:server.shutdown()
+
 
 

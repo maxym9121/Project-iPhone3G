@@ -12,3 +12,6 @@ gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.e
 
 ## 4
 В PowerShell выполнить . ./host.ps1 (точка с пробелом сохраняет PATH), затем python -m unittest. out/net.exe https://example.org/ путь-к-ca.pem 2> timings.csv. Использовать доверенный актуальный PEM. Запрос напрямую, редиректы запрещены. Сеть и TLS замеряются отдельно по фазам одного запроса. Для Linux gcc net.c -lcurl -o out/net, нужна libcurl >= 7.85.
+
+## 5
+После . ./host.ps1 запустить ./out/reader.exe https://example.org/ ca.pem --bookmark либо подать UTF-8 HTML на stdin без аргументов. До 512 КиБ входа и 128 КиБ текста, это не предел RSS. Использовать отдельную приватную папку: last.txt перезаписывается, history.txt и bookmarks.txt хранят полные адреса открытым текстом. Не вводить секретные URL. Для опциональной сборки net и reader указать CURL_PREFIX с include и lib статических ARMv6 libcurl и Mbed TLS без дополнительных зависимостей. Эти библиотеки не поставляются.

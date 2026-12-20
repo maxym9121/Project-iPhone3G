@@ -2,10 +2,7 @@
 set -euo pipefail
 # Ubuntu 22.04 x86_64, native or WSL2
 sudo apt-get update
-sudo apt-get install -y git clang-14 llvm-14-dev libclang-14-dev automake autoconf libtool pkg-config libssl-dev libxml2-dev libblocksruntime-dev liblzma-dev zlib1g-dev libplist-dev make g++ python3 uuid-dev libtapi-dev 2>/dev/null || {
-  echo "Retry without optional TAPI (legacy binary SDK)"
-  sudo apt-get install -y git clang-14 llvm-14-dev libclang-14-dev automake autoconf libtool pkg-config libssl-dev libxml2-dev libblocksruntime-dev liblzma-dev zlib1g-dev libplist-dev make g++ python3 uuid-dev
-}
+sudo apt-get install -y git clang-14 llvm-14-dev libclang-14-dev automake autoconf libtool pkg-config libssl-dev libxml2-dev libblocksruntime-dev liblzma-dev zlib1g-dev libplist-dev make g++ python3 uuid-dev
 mkdir -p .local/bin
 cd .local
 export PATH="/usr/lib/llvm-14/bin:$PATH"
