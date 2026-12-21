@@ -110,8 +110,8 @@ def probe(config,oom):
     return case
 
 
-def run_diagnose(path):
-    """Call a freestanding diagnostic directly; no iOS, imports or timing."""
+def guest(path):
+    """Map a linked A32 executable directly; no iOS or imports."""
     img=Image(path.read_bytes())
     u=Uc(UC_ARCH_ARM,UC_MODE_ARM)
     u.ctl_set_cpu_model(UC_CPU_ARM_1176)
@@ -123,9 +123,14 @@ def run_diagnose(path):
     stack=0x7000000
     end=stack+0xf000
     u.mem_map(stack,0x10000)
+    return img,u,end
+
+
+def run_diagnose(path):
+    img,u,end=guest(path)
     u.reg_write(UC_ARM_REG_SP,end)
     u.reg_write(UC_ARM_REG_LR,end)
-    u.emu_start(img.syms["_diagnose"][0],end,timeout=3000000,count=2000000)
+    u.emu_start(img.syms["_diagnose"][0],end,timeout=5000000,count=5000000)
     need(u.reg_read(UC_ARM_REG_PC)==end and u.reg_read(UC_ARM_REG_SP)==end,"diagnostic did not return cleanly")
     return u.reg_read(UC_ARM_REG_R0)
 
@@ -150,7 +155,7 @@ def diagnostic(name):
                         doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
                         expected[doc]=(0o644,(w.root/notice).read_bytes())
                     self.assertEqual(files,expected)
-                    if name=="TLSFTest":
+                    if name in ("TLSFTest","MemoryStringTest"):
                         self.assertEqual(run_diagnose(p),0)
     return case
 

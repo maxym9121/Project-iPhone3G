@@ -37,6 +37,11 @@
     ],
     "libs": []
   },
+  "MemoryStringTest": {
+    "kind": "console",
+    "sources": ["runner.c", "MemoryStringTest.c", "../research/memstr.c", "../research/memstr_a32.s"],
+    "libs": []
+  },
   "AllocatorTest": {
     "kind": "console",
     "sources": [
