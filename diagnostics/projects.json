@@ -37,6 +37,14 @@
     ],
     "libs": []
   },
+  "AllocatorTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "AllocatorTest.c"
+    ],
+    "libs": []
+  },
   "ThreadTest": {
     "kind": "console",
     "sources": [
