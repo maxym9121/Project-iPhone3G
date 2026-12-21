@@ -20,8 +20,8 @@ SAVED = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
 
 
 class Calls:
-    def __init__(self, config):
-        w = Workspace(Path('diagnostics/projects.json'), config)
+    def __init__(self, config, workspace=None):
+        w = workspace if workspace is not None else Workspace(Path('diagnostics/projects.json'), config)
         path = w.dest('MemoryStringTest')
         from isa import scan
         self.img, self.u, self.end = guest(path)

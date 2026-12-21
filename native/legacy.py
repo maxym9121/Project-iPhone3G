@@ -52,12 +52,13 @@ def deb(dest,name,payload):
 
 
 class Workspace:
-    def __init__(self,file,config="release",sdk=None):
+    def __init__(self,file,config="release",sdk=None,opt=None):
         self.root=file.parent
         self.projects=json.loads(file.read_text())
         self.out=Path("out/platform")/config/self.root.name
         self.out.mkdir(parents=True,exist_ok=True)
         self.debug=config=="debug"
+        self.opt=opt
         self.sdk=sdk
         self.done={}
         self.stubs={}
@@ -80,7 +81,7 @@ class Workspace:
 
     def compile(self,src,dest,name):
         need(src.suffix in (".c",".m",".cc",".cpp",".mm",".s",".S"),"language")
-        flags=["-O0","-g",f"-fdebug-prefix-map={Path.cwd().as_posix()}=/src"] if self.debug else ["-Os"]
+        flags=["-O0","-g",f"-fdebug-prefix-map={Path.cwd().as_posix()}=/src"] if self.debug else [self.opt or "-Os"]
         if src.suffix in (".cpp",".cc",".mm"):
             flags+=["-std=c++11","-nostdinc++","-Wno-stdlibcxx-not-found","-fno-rtti","-fno-threadsafe-statics"]
         if src.suffix not in (".s",".S"):

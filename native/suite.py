@@ -27,6 +27,7 @@ if __name__=="__main__":
         print(config,len(a),"repeatable packages")
     run("tests_platform")
     run("tests_memstr")
+    run("tests_memstr_opt")
     run("tests_dsp")
     run("tests_device")
     run("tests_loader")
