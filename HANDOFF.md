@@ -88,10 +88,11 @@ if ($LASTEXITCODE) { throw "release changed" }
 
 Завершено (1.2g-4): шесть ARMv6 DSP-ядер (`research/dsp.c`, `research/dsp_a32.s`) в C, intrinsic и A32 вариантах, стенд счётчиков гостя `native/guest_metrics.py`, тесты `native/tests_dsp.py` (176 конфигураций в Unicorn) и диагностика `DSPTest`. `native/suite.py` прошёл: 18 побайтно воспроизводимых DEB в каждом профиле, `DSPTest` вернул 0 в Unicorn в обоих профилях.
 
-Завершено (1.2g-5): `native/tests_memstr_opt.py` собирает `MemoryStringTest` при -O0/-O1/-O2/-O3/-Os (`Workspace` принял параметр `opt`; сборки изолированы в `out/research/opt/`), guard-матрица проходит на каждом уровне, счётчики A32 инвариантны к уровню. Отчёт `out/research/memstr_opt.json/.csv` (700 строк). Полная матрица -O/-Os/LTO остаётся незавершённой (последний пункт 1.2g). Следующий подэтап — ARMv6-счётчики аллокаторов и исследование фрагментации.
+Завершено (1.2g-5): `native/tests_memstr_opt.py` собирает `MemoryStringTest` при -O0/-O1/-O2/-O3/-Os (`Workspace` принял параметр `opt`; сборки изолированы в `out/research/opt/`), guard-матрица проходит на каждом уровне, счётчики A32 инвариантны к уровню. Отчёт `out/research/memstr_opt.json/.csv` (700 строк). Полная матрица -O/-Os/LTO остаётся незавершённой (последний пункт 1.2g).
+
+Завершено (1.2g-6): диагностика `AllocProbeTest` с probe_*-функциями для счётчиков гостя (`native/tests_alloc.py`, отчёты `out/research/alloc_guest.json` и `alloc_frag.json`) и хостовая фрагментация (`research/frag_bench.c`, `research/collect_frag.py`, отчёт `out/research/frag.json/.csv`, детерминированные значения закреплены в `research/tests_research.py`). `native/suite.py` прошёл: 19 побайтно воспроизводимых DEB в каждом профиле. Следующий подэтап — LZ4.
 
 Не начато (оставшиеся пункты технического задания 1.2g, по порядку):
-* ARMv6-счётчики аллокаторов и исследование фрагментации.
 * Микробенчмарки LZ4: скорость сжатия/распаковки, коэффициент, память.
 * Исследование потоковой обработки и пикового потребления памяти.
 * Сравнение переносимых AES и ChaCha20 с проверкой по официальным тест-векторам.

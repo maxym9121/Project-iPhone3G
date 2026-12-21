@@ -55,6 +55,12 @@
     ],
     "libs": []
   },
+  "AllocProbeTest": {
+    "kind": "console",
+    "sources": ["runner.c", "AllocProbeTest.c", "../research/tlsf_case.c", "../research/vendor/tlsf/tlsf.c"],
+    "libs": [],
+    "copyright": "../research/vendor/tlsf/LICENSE"
+  },
   "TLSFTest": {
     "kind": "console",
     "sources": [
