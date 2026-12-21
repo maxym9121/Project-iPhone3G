@@ -155,7 +155,7 @@ def diagnostic(name):
                         doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
                         expected[doc]=(0o644,(w.root/notice).read_bytes())
                     self.assertEqual(files,expected)
-                    if name in ("TLSFTest","MemoryStringTest"):
+                    if name in ("TLSFTest","MemoryStringTest","DSPTest"):
                         self.assertEqual(run_diagnose(p),0)
     return case
 

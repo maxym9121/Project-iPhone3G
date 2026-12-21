@@ -42,6 +42,11 @@
     "sources": ["runner.c", "MemoryStringTest.c", "../research/memstr.c", "../research/memstr_a32.s"],
     "libs": []
   },
+  "DSPTest": {
+    "kind": "console",
+    "sources": ["runner.c", "DSPTest.c", "../research/dsp.c", "../research/dsp_a32.s"],
+    "libs": []
+  },
   "AllocatorTest": {
     "kind": "console",
     "sources": [
