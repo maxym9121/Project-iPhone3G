@@ -1,4 +1,4 @@
-"""Stage 1.2g-1 correctness gate: run from the repository root.
+"""Stage 1.2g allocator correctness gate: run from the repository root.
 
     python research/tests_research.py
 
@@ -16,7 +16,7 @@ from pathlib import Path
 import collect  # same directory, run with repo root as cwd
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_ALLOCATORS = {"malloc", "arena", "pool"}
+EXPECTED_ALLOCATORS = {"malloc", "arena", "pool", "tlsf"}
 EXPECTED_SIZES = {16, 64, 256, 1024, 4096}
 
 
@@ -36,11 +36,10 @@ class AllocBenchCorrectness(unittest.TestCase):
         seen = {(r["allocator"], r["block_size"]) for r in rows}
         expected = {(a, s) for a in EXPECTED_ALLOCATORS for s in EXPECTED_SIZES}
         self.assertEqual(seen, expected)
+        self.assertEqual(len(rows), len(expected))
 
-    def test_tlsf_explicitly_pending_not_faked(self):
-        notes = " ".join(self.payload["meta"].get("notes", []))
-        self.assertIn("tlsf", notes.lower())
-        self.assertIn("not_implemented", notes.lower())
+    def test_tlsf_uses_same_operation_count(self):
+        self.assertEqual({r["operations"] for r in self.payload["results"]}, {80000})
 
     def test_json_csv_outputs_match_row_count(self):
         out_dir = ROOT / "out" / "research"

@@ -29,6 +29,7 @@ python native/device.py remove --name ConsoleHello --apply
 | ObjectiveCRuntimeTest | найдены NSObject, селектор init и первые буквы имён |
 | MemoryTest | запись блока 4096 байтов и проверка краёв |
 | AllocatorTest | bump-арена и пул фиксированных блоков без перекрытия канареек |
+| TLSFTest | корректное выравнивание, целостность блоков, исчерпание и слияние свободных блоков TLSF в статическом пуле |
 | ThreadTest | pthread_join получил указатель и значение 42 |
 | FileSystemTest | временный файл, запись, позиционирование и чтение 42 |
 | SQLiteTest | создание таблицы в памяти |

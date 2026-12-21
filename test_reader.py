@@ -1,7 +1,9 @@
 import unittest,subprocess
+from pathlib import Path
+
 class Reader(unittest.TestCase):
     def read(self,s):
-        return subprocess.run(["out/reader.exe"],input=s.encode(),capture_output=True,check=True)
+        return subprocess.run([Path("out/reader.exe").resolve()],input=s.encode(),capture_output=True,check=True)
     def test_chunks(self):
         for i in range(37):
             r=self.read(" "*i+"""<HEAD>hide</HEAD><script>spy()</script><p>Київ<a href="/a>b">go</a><img alt="cat"><input name=x><div style="display:none">ad</div>End""")

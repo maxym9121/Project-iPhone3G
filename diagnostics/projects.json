@@ -45,6 +45,18 @@
     ],
     "libs": []
   },
+  "TLSFTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "TLSFTest.c",
+      "../research/tlsf_case.c",
+      "../research/vendor/tlsf/tlsf.c"
+    ],
+    "libs": [],
+    "no_strict_aliasing": true,
+    "copyright": "../research/vendor/tlsf/LICENSE"
+  },
   "ThreadTest": {
     "kind": "console",
     "sources": [

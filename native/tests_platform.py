@@ -110,6 +110,26 @@ def probe(config,oom):
     return case
 
 
+def run_diagnose(path):
+    """Call a freestanding diagnostic directly; no iOS, imports or timing."""
+    img=Image(path.read_bytes())
+    u=Uc(UC_ARCH_ARM,UC_MODE_ARM)
+    u.ctl_set_cpu_model(UC_CPU_ARM_1176)
+    for (addr,size),(_,off,length,prot) in zip(img.vm,img.segs):
+        if not prot or not size:continue
+        need(addr%4096==0,"unaligned segment")
+        u.mem_map(addr,(size+4095)&~4095)
+        if length:u.mem_write(addr,img.b[off:off+length])
+    stack=0x7000000
+    end=stack+0xf000
+    u.mem_map(stack,0x10000)
+    u.reg_write(UC_ARM_REG_SP,end)
+    u.reg_write(UC_ARM_REG_LR,end)
+    u.emu_start(img.syms["_diagnose"][0],end,timeout=3000000,count=2000000)
+    need(u.reg_read(UC_ARM_REG_PC)==end and u.reg_read(UC_ARM_REG_SP)==end,"diagnostic did not return cleanly")
+    return u.reg_read(UC_ARM_REG_R0)
+
+
 def diagnostic(name):
     def case(self):
         for config in ("debug","release"):
@@ -124,7 +144,14 @@ def diagnostic(name):
                     self.assertEqual(files,{"./Applications/UIKitTest.app":(0o755,None),
                         "./Applications/UIKitTest.app/Info.plist":(0o644,w.plist(name)),
                         "./Applications/UIKitTest.app/UIKitTest":(0o755,p.read_bytes())})
-                else:self.assertEqual(files,{"./usr/bin/"+name:(0o755,p.read_bytes())})
+                else:
+                    expected={"./usr/bin/"+name:(0o755,p.read_bytes())}
+                    if notice:=w.projects[name].get("copyright"):
+                        doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
+                        expected[doc]=(0o644,(w.root/notice).read_bytes())
+                    self.assertEqual(files,expected)
+                    if name=="TLSFTest":
+                        self.assertEqual(run_diagnose(p),0)
     return case
 
 

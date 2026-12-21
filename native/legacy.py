@@ -7,7 +7,7 @@ from pathlib import Path
 from struct import pack
 import subprocess as sp
 from audit import signature
-from build import BIN, run, link
+from build import BIN, LDID, run, link
 from image32 import Image, need
 from isa import scan
 from package import archive
@@ -87,6 +87,8 @@ class Workspace:
             flags+=["-ffreestanding","-fno-exceptions","-fno-stack-protector","-fno-unwind-tables",
                     "-Icompat",f'-DTEST_NAME="{name}"',"-Werror"]
             flags+=["-isysroot",self.sdk] if self.sdk else ["-nostdinc"]
+            if self.projects.get(name,{}).get("no_strict_aliasing"):
+                flags+=["-fno-strict-aliasing"]
         run(BIN/"clang.exe","-target","armv6-apple-ios4.2.1","-mcpu=arm1176jzf-s","-marm",
             *flags,"-c",src,"-o",dest)
         need(Image(dest.read_bytes()).kind==1,"object")
@@ -142,7 +144,7 @@ class Workspace:
 
     def sign(self,name):
         need(self.projects[name]["kind"]!="static","static archive")
-        run(".local/ldid.exe","-S","-Cadhoc","-Hsha1",self.dest(name))
+        run(LDID,"-S","-Cadhoc","-Hsha1",self.dest(name))
 
     def verify(self,name):
         dst=self.dest(name)
@@ -192,6 +194,9 @@ class Workspace:
             else:
                 target=("./usr/lib/" if kind=="dynamic" else "./usr/bin/")+path.name
             files[target]=(0o755,path.read_bytes())
+            if notice:=self.projects[key].get("copyright"):
+                doc=f"./usr/share/doc/local.legacy.{key.lower()}/copyright"
+                files[doc]=(0o644,(self.root/notice).read_bytes())
         need(files,"nothing to package")
         dest=self.out/(name+".deb")
         deb(dest,name,files)

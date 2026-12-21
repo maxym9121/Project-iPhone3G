@@ -1,4 +1,4 @@
-"""Stage 1.2g-1: build and run the host allocator benchmark, collect JSON/CSV.
+"""Stage 1.2g: build and run the host allocator benchmark, collect JSON/CSV.
 
 Host-only (PC) research tool. Does not touch the ARMv6 cross toolchain in
 .local/cross and does not produce anything that runs on the phone -- that is
@@ -28,7 +28,9 @@ def compiler():
 def build():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cc = compiler()
-    sp.run([cc, "-O2", "-std=c11", "-Wall", "-Wextra", str(SRC), "-o", str(EXE)], check=True)
+    sources = (SRC, SRC.with_name("tlsf_case.c"), SRC.parent / "vendor/tlsf/tlsf.c")
+    sp.run([cc, "-O2", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fno-strict-aliasing",
+            *map(str, sources), "-o", str(EXE)], check=True)
     version = sp.run([cc, "--version"], check=True, capture_output=True, text=True).stdout.splitlines()[0]
     return version
 
@@ -59,7 +61,7 @@ def run_bench():
 def write_outputs(meta, rows, compiler_version):
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
-        "stage": "1.2g-1",
+        "stage": "1.2g-2",
         "module": "alloc_bench",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "platform": "pc_host_reference_only_not_iphone",

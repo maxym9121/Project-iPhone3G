@@ -53,7 +53,7 @@ class TLS(unittest.TestCase):
                         for filename in ["bookmarks.txt","history.txt"]:
                             self.assertEqual((Path(d)/filename).read_text().splitlines()[-1],url)
                         for endpoint,trust,error in [(url,ca,None),(url,other,60),(url.replace("localhost","127.0.0.1"),ca,60),(url+"/big",ca,23),("http://localhost",ca,1)]:
-                            r=subprocess.run(["out/net.exe",endpoint,trust],capture_output=True,timeout=10)
+                            r=subprocess.run([Path("out/net.exe").resolve(),endpoint,trust],capture_output=True,timeout=10)
                             if error:
                                 self.assertNotEqual(r.returncode,0)
                                 self.assertIn(f"curl={error} ".encode(),r.stderr)

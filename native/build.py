@@ -4,6 +4,7 @@ import subprocess as sp
 import plistlib
 
 BIN = Path(".local/cross/bin/all-apple/bin")
+LDID = Path(".local/ldid.exe").resolve()
 OUT = Path("out/native")
 APP = OUT/"Mini.app"
 LIBS = {
@@ -40,8 +41,8 @@ def build():
     start=compile_obj("native/start.s")
     for dest,source,libs in [(OUT/"hello","hello.c",stubs[:1]),(APP/"Mini","mini.m",stubs)]:
         link(dest,"-e","_start","-no_pie","-segalign","0x1000","-no_encryption","-pagezero_size","0x1000",start,compile_obj("native/"+source),*libs)
-        run(".local/ldid.exe","-S","-Cadhoc","-Hsha1",dest)
-        run(".local/ldid.exe","-h",dest)
+        run(LDID,"-S","-Cadhoc","-Hsha1",dest)
+        run(LDID,"-h",dest)
     (APP/"Info.plist").write_bytes(plistlib.dumps(dict(
         CFBundleExecutable="Mini",CFBundleIdentifier="local.legacy.mini",
         CFBundleName="Mini",CFBundlePackageType="APPL",CFBundleVersion="1",
