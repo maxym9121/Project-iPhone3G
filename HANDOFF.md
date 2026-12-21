@@ -90,10 +90,11 @@ if ($LASTEXITCODE) { throw "release changed" }
 
 Завершено (1.2g-5): `native/tests_memstr_opt.py` собирает `MemoryStringTest` при -O0/-O1/-O2/-O3/-Os (`Workspace` принял параметр `opt`; сборки изолированы в `out/research/opt/`), guard-матрица проходит на каждом уровне, счётчики A32 инвариантны к уровню. Отчёт `out/research/memstr_opt.json/.csv` (700 строк). Полная матрица -O/-Os/LTO остаётся незавершённой (последний пункт 1.2g).
 
-Завершено (1.2g-6): диагностика `AllocProbeTest` с probe_*-функциями для счётчиков гостя (`native/tests_alloc.py`, отчёты `out/research/alloc_guest.json` и `alloc_frag.json`) и хостовая фрагментация (`research/frag_bench.c`, `research/collect_frag.py`, отчёт `out/research/frag.json/.csv`, детерминированные значения закреплены в `research/tests_research.py`). `native/suite.py` прошёл: 19 побайтно воспроизводимых DEB в каждом профиле. Следующий подэтап — LZ4.
+Завершено (1.2g-6): диагностика `AllocProbeTest` с probe_*-функциями для счётчиков гостя (`native/tests_alloc.py`, отчёты `out/research/alloc_guest.json` и `alloc_frag.json`) и хостовая фрагментация (`research/frag_bench.c`, `research/collect_frag.py`, отчёт `out/research/frag.json/.csv`, детерминированные значения закреплены в `research/tests_research.py`). `native/suite.py` прошёл: 19 побайтно воспроизводимых DEB в каждом профиле.
+
+Завершено (1.2g-7): вендорен [LZ4 1.10.0](research/vendor/lz4/README.md) (BSD-2, без правок исходников; freestanding через флаги и fscompat-шимы), диагностика `LZ4Test` (round-trip/порча/tight-capacity в обоих профилях), счётчики `native/tests_lz4.py` (`out/research/lz4_guest.json`), хостовый бенчмарк (`research/lz4_bench.c`, `collect_lz4.py`, `out/research/lz4.json/.csv`, коэффициенты закреплены в `tests_research.py` — теперь 13 тестов). Добавлены `research/memstd.c` и `research/divstd.c` (проектные memcpy-примитивы и деление ARMv6), пропуск data-in-code в аудите ISA, стек-окно стенда 64 КиБ. `native/suite.py` прошёл: 20 побайтно воспроизводимых DEB в каждом профиле. Следующий подэтап — потоковая обработка.
 
 Не начато (оставшиеся пункты технического задания 1.2g, по порядку):
-* Микробенчмарки LZ4: скорость сжатия/распаковки, коэффициент, память.
 * Исследование потоковой обработки и пикового потребления памяти.
 * Сравнение переносимых AES и ChaCha20 с проверкой по официальным тест-векторам.
 * Сравнение `-O2/-O3/-Os` и LTO с сохранением совместимости ARMv6/iOS 4.2.1.

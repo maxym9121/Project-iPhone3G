@@ -82,6 +82,8 @@ class Workspace:
     def compile(self,src,dest,name):
         need(src.suffix in (".c",".m",".cc",".cpp",".mm",".s",".S"),"language")
         flags=["-O0","-g",f"-fdebug-prefix-map={Path.cwd().as_posix()}=/src"] if self.debug else [self.opt or "-Os"]
+        if str(src.as_posix()) in [str(Path(s).as_posix()) for s in self.projects.get(name,{}).get("no_builtin_sources",[])]:
+            flags+=["-fno-builtin"]
         if src.suffix in (".cpp",".cc",".mm"):
             flags+=["-std=c++11","-nostdinc++","-Wno-stdlibcxx-not-found","-fno-rtti","-fno-threadsafe-statics"]
         if src.suffix not in (".s",".S"):
@@ -90,6 +92,8 @@ class Workspace:
             flags+=["-isysroot",self.sdk] if self.sdk else ["-nostdinc"]
             if self.projects.get(name,{}).get("no_strict_aliasing"):
                 flags+=["-fno-strict-aliasing"]
+            flags+=["-D"+d for d in self.projects.get(name,{}).get("defines",[])]
+            flags+=["-I"+str(self.root/inc) for inc in self.projects.get(name,{}).get("include_dirs",[])]
         run(BIN/"clang.exe","-target","armv6-apple-ios4.2.1","-mcpu=arm1176jzf-s","-marm",
             *flags,"-c",src,"-o",dest)
         need(Image(dest.read_bytes()).kind==1,"object")

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import collect  # same directory, run with repo root as cwd
 import collect_frag
+import collect_lz4
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ALLOCATORS = {"malloc", "arena", "pool", "tlsf"}
@@ -105,6 +106,52 @@ class FragBenchCorrectness(unittest.TestCase):
         self.assertLess(holes["largest_free"], 512)  # isolated by live neighbours
         scatter = rows[("tlsf", "scatter")]
         self.assertLess(scatter["free_blocks"], 192)  # adjacent holes coalesced
+
+
+class LZ4Correctness(unittest.TestCase):
+    """Round-trip gate plus pinned ratios for the deterministic corpus.
+
+    Ratios (permille of the input size) depend only on the vendored LZ4
+    algorithm and the fixed LCG corpus, so they are stable regression
+    fixtures. ns/byte columns are PC timing and are never asserted.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.payload = collect_lz4.main()
+
+    def test_all_round_trips_correct(self):
+        rows = self.payload["results"]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertTrue(row["correct"], row)
+            self.assertGreater(row["compressed_size"], 0)
+
+    def test_pinned_ratios(self):
+        rows = {(r["corpus"], r["size"], r["level"]): r for r in self.payload["results"]}
+        pins = {
+            ("text", 65536, 0): 335,
+            ("random", 65536, 0): 1003,
+            ("zeros", 65536, 0): 4,
+            ("mixed", 65536, 0): 787,
+            ("text", 4096, 0): 363,
+            ("text", 65536, 1): 250,
+            ("text", 65536, 4): 174,
+            ("text", 65536, 8): 134,
+        }
+        for key, expected in pins.items():
+            self.assertEqual(rows[key]["ratio_permille"], expected, key)
+
+    def test_covers_matrix(self):
+        rows = self.payload["results"]
+        seen = {(r["corpus"], r["size"]) for r in rows if r["level"] == 0}
+        self.assertEqual(seen, {(c, s) for c in ("text", "random", "zeros", "mixed")
+                                for s in (16, 64, 256, 1024, 4096, 16384, 65536)})
+        hc = [r for r in rows if r["level"]]
+        self.assertEqual({r["level"] for r in hc}, {1, 4, 8})
+
+    def test_state_sizes_reported(self):
+        self.assertEqual(self.payload["meta"]["state_bytes"], "LZ4_stream_t=16416_LZ4_streamHC_t=262200")
 
 
 if __name__ == "__main__":

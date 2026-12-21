@@ -43,7 +43,9 @@ class Meter:
     def memory(self, cpu, access, address, size, value, _):
         write = access == UC_MEM_WRITE
         end = address + size
-        if self.end - 4096 <= address and end <= self.end:
+        # 64 KiB frame window: freestanding -O0 builds may push far below the
+        # entry SP; accesses within it still count as stack, never data.
+        if self.end - 65536 <= address and end <= self.end:
             kind = "stack"
         elif self.end <= address and end <= self.end + self.arg_bytes:
             kind = "stack"

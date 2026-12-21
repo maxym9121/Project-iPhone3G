@@ -35,8 +35,11 @@ def scan(img):
         if t&14: need(not desc&8,"Thumb symbol")
     va,size,off,_=img.sections["__text"]
     skip=set()
+    # LC_DATA_IN_CODE kinds: 1 data, 2/3/4 jump tables 8/16/32, 5 extrema.
+    # All are data inside __text: keep the 4-byte alignment and containment
+    # contract, then exclude the region from instruction decoding.
     for pos,n,kind in img.literals:
-        need(kind==1 and pos%4==n%4==0 and off<=pos<pos+n<=off+size,"literal pool")
+        need(kind in (1,2,3,4,5) and pos%4==n%4==0 and off<=pos<pos+n<=off+size,"literal pool")
         skip.update(range(pos,pos+n,4))
     if "__stub_helper" in code:
         _,n,p,_=img.sections["__stub_helper"]

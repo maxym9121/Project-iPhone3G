@@ -126,11 +126,11 @@ def guest(path):
     return img,u,end
 
 
-def run_diagnose(path):
+def run_diagnose(path,count=5000000):
     img,u,end=guest(path)
     u.reg_write(UC_ARM_REG_SP,end)
     u.reg_write(UC_ARM_REG_LR,end)
-    u.emu_start(img.syms["_diagnose"][0],end,timeout=5000000,count=5000000)
+    u.emu_start(img.syms["_diagnose"][0],end,timeout=max(5000000,count//2),count=count)
     need(u.reg_read(UC_ARM_REG_PC)==end and u.reg_read(UC_ARM_REG_SP)==end,"diagnostic did not return cleanly")
     return u.reg_read(UC_ARM_REG_R0)
 
@@ -155,8 +155,10 @@ def diagnostic(name):
                         doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
                         expected[doc]=(0o644,(w.root/notice).read_bytes())
                     self.assertEqual(files,expected)
-                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest"):
-                        self.assertEqual(run_diagnose(p),0)
+                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest","LZ4Test"):
+                        # -O0 LZ4 over the whole size/pattern matrix needs a
+                        # much larger instruction budget than the default 5M.
+                        self.assertEqual(run_diagnose(p,{"LZ4Test":48000000}.get(name,5000000)),0)
     return case
 
 
