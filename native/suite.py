@@ -31,5 +31,6 @@ if __name__=="__main__":
     run("tests_dsp")
     run("tests_alloc")
     run("tests_lz4")
+    run("tests_stream")
     run("tests_device")
     run("tests_loader")

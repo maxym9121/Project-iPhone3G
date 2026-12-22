@@ -16,6 +16,8 @@ from pathlib import Path
 import collect  # same directory, run with repo root as cwd
 import collect_frag
 import collect_lz4
+import collect_stream
+import collect_crypto
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ALLOCATORS = {"malloc", "arena", "pool", "tlsf"}
@@ -152,6 +154,98 @@ class LZ4Correctness(unittest.TestCase):
 
     def test_state_sizes_reported(self):
         self.assertEqual(self.payload["meta"]["state_bytes"], "LZ4_stream_t=16416_LZ4_streamHC_t=262200")
+
+
+class StreamCorrectness(unittest.TestCase):
+    """Streaming-vs-wholeBuffer study: pinned peaks and ratio degradation.
+
+    Peaks are sums of fixed buffer sizes, ratios depend on the deterministic
+    corpus and the vendored LZ4, so both are stable fixtures. ns/byte is PC
+    timing and never asserted.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.payload = collect_stream.main()
+
+    def test_all_gates_ok(self):
+        self.assertEqual({r["ok"] for r in self.payload["results"]}, {True})
+
+    def test_pinned_peaks_and_ratios(self):
+        rows = {(r["workload"], r["mode"]): r for r in self.payload["results"]}
+        self.assertEqual(rows[("crc32", "whole")]["peak_bytes"], 2097152)
+        self.assertEqual(rows[("lz4", "whole")]["peak_bytes"], 3149856)
+        self.assertEqual(rows[("lz4", "whole")]["ratio_permille"], 191)
+        chunk_peaks = {r["mode"]: r["peak_bytes"] for r in self.payload["results"]
+                       if r["workload"] == "lz4" and r["mode"] != "whole"}
+        self.assertEqual(chunk_peaks, {"chunk64": 65744, "chunk256": 17169,
+                                       "chunk4096": 13344, "chunk65536": 196945})
+
+    def test_chunked_lz4_ratio_degrades_and_peaks_shrink(self):
+        rows = {(r["workload"], r["mode"]): r for r in self.payload["results"]}
+        ratios = [rows[("lz4", f"chunk{c}")]["ratio_permille"] for c in (64, 256, 4096, 65536)]
+        self.assertEqual(ratios, sorted(ratios, reverse=True), "ratio must improve with chunk size")
+        self.assertGreater(ratios[0], 3 * rows[("lz4", "whole")]["ratio_permille"])
+        self.assertGreater(rows[("lz4", "whole")]["peak_bytes"],
+                           100 * rows[("lz4", "chunk4096")]["peak_bytes"])
+        crc_peaks = {r["mode"]: r["peak_bytes"] for r in self.payload["results"]
+                     if r["workload"] == "crc32"}
+        self.assertEqual(crc_peaks, {"whole": 2097152, "chunk64": 64, "chunk256": 256,
+                                     "chunk4096": 4096, "chunk65536": 65536})
+
+    def test_crc_rows_have_no_compression_fields(self):
+        for r in self.payload["results"]:
+            if r["workload"] == "crc32":
+                self.assertEqual((r["compressed_total"], r["ratio_permille"]), (0, 0))
+
+
+class CryptoCorrectness(unittest.TestCase):
+    """Host crypto benchmark: official vectors and pinned guest references.
+
+    Vectors are transcribed in research/crypto_vectors.h from FIPS-197
+    appendix C and RFC 8439; the binary gates them via crypto_selftest()
+    before any timing, and the META hex lines pin the transcription here.
+    ns/byte is PC timing and never asserted. The guest_ref_* checksums pin
+    the shared corpus bytes the guest CryptoTest must reproduce.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.payload = collect_crypto.main()
+
+    def test_all_gates_ok(self):
+        self.assertEqual({r["ok"] for r in self.payload["results"]}, {True})
+
+    def test_official_vectors_in_meta(self):
+        meta = self.payload["meta"]
+        self.assertEqual(meta["fips197_c128"], "69c4e0d86a7b0430d8cdb78070b4c55a")
+        self.assertEqual(meta["fips197_c192"], "dda97ca4864cdfe06eaf70a0ec0d7191")
+        self.assertEqual(meta["fips197_c256"], "8ea2b7ca516745bfeafc49904b496089")
+        self.assertEqual(meta["rfc8439_cipher"],
+                         "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b"
+                         "f91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d8"
+                         "07ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab7793736"
+                         "5af90bbf74a35be6b40b8eedf2785e42874d")
+
+    def test_workload_matrix_and_peaks(self):
+        rows = {(r["workload"], r["mode"]): r for r in self.payload["results"]}
+        self.assertEqual(set(rows), {("aes128ecb", "encrypt"), ("aes128ecb", "decrypt"),
+                                     ("aes192ecb", "encrypt"), ("aes192ecb", "decrypt"),
+                                     ("aes256ecb", "encrypt"), ("aes256ecb", "decrypt"),
+                                     ("chacha20", "xor")})
+        aes_peak = 3 * 65536 + 244  # corpus + output + reference ciphertext + schedule
+        for key in (("aes128ecb", "encrypt"), ("aes128ecb", "decrypt"),
+                    ("aes192ecb", "encrypt"), ("aes192ecb", "decrypt"),
+                    ("aes256ecb", "encrypt"), ("aes256ecb", "decrypt")):
+            self.assertEqual(rows[key]["peak_bytes"], aes_peak)
+        self.assertEqual(rows[("chacha20", "xor")]["peak_bytes"], 2 * 65536 + 64)
+
+    def test_guest_reference_checksums(self):
+        meta = self.payload["meta"]
+        self.assertEqual(int(meta["guest_ref_aes128_checksum"]), 1813)
+        self.assertEqual(int(meta["guest_ref_aes256_checksum"]), 2488)
+        self.assertEqual(int(meta["guest_ref_chacha64_checksum"]), 7415)
+        self.assertEqual(int(meta["guest_ref_plain_checksum"]), 94003)
 
 
 if __name__ == "__main__":
