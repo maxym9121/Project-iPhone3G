@@ -32,5 +32,6 @@ if __name__=="__main__":
     run("tests_alloc")
     run("tests_lz4")
     run("tests_stream")
+    run("tests_crypto")
     run("tests_device")
     run("tests_loader")

@@ -67,6 +67,13 @@
     "no_builtin_sources": ["../research/memstd.c", "../research/divstd.c"],
     "copyright": "../research/vendor/lz4/LICENSE"
   },
+  "CryptoTest": {
+    "kind": "console",
+    "sources": ["runner.c", "CryptoTest.c", "../research/crypto.c", "../research/crypto_selftest.c",
+                "../research/memstd.c", "../research/divstd.c"],
+    "libs": [],
+    "no_builtin_sources": ["../research/memstd.c", "../research/divstd.c"]
+  },
   "AllocatorTest": {
     "kind": "console",
     "sources": [

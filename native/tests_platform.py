@@ -155,10 +155,10 @@ def diagnostic(name):
                         doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
                         expected[doc]=(0o644,(w.root/notice).read_bytes())
                     self.assertEqual(files,expected)
-                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest","LZ4Test","StreamTest"):
+                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest","LZ4Test","StreamTest","CryptoTest"):
                         # -O0 LZ4 over the whole size/pattern matrix needs a
                         # much larger instruction budget than the default 5M.
-                        self.assertEqual(run_diagnose(p,{"LZ4Test":48000000,"StreamTest":32000000}.get(name,5000000)),0)
+                        self.assertEqual(run_diagnose(p,{"LZ4Test":48000000,"StreamTest":32000000,"CryptoTest":16000000}.get(name,5000000)),0)
     return case
 
 
