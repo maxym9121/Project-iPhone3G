@@ -289,6 +289,98 @@ class DmgPipelineCorrectness(unittest.TestCase):
         self.assertEqual(int(self.real["keybits"]), 128)
 
 
+class AppleBaselineCorrectness(unittest.TestCase):
+    """Stage 1.2h-2: static census of Apple's own libc subset in dyld
+    and the ARMv6 media/VFP census over the original binaries. Runs the
+    full scan only when the extracted 8C148 tree is present locally;
+    the pinned numbers are deterministic capstone outcomes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dyld = Path(".local/root/usr/lib/dyld")
+        cls.audit = Path("out/research/dsp_audit.json")
+        if not cls.dyld.is_file():
+            raise unittest.SkipTest("extracted 8C148 tree not present")
+        import apple_baseline
+        cls.impl = apple_baseline.analyze_dyld(cls.dyld,
+                                               Path("out/research"))[1]
+        if not cls.audit.is_file():
+            import dsp_audit
+            dsp_audit.main()
+        cls.dsp = json.loads(cls.audit.read_text())
+
+    def test_dyld_functions_pinned(self):
+        impl = self.impl
+        self.assertEqual(impl["_memcpy"]["bytes"], 812)
+        self.assertEqual(impl["_memmove"]["bytes"], 812)
+        self.assertEqual(impl["_memcpy"]["address"], impl["_memmove"]["address"])
+        self.assertEqual(impl["_memset"]["instructions"], 6)
+        self.assertEqual(impl["_strlen"]["instructions"], 26)
+        self.assertEqual(impl["_strcmp"]["instructions"], 7)
+        self.assertEqual(impl["_memmove"]["armv6_media"], {"pld": 4})
+        self.assertEqual(impl["_malloc"]["bytes"], 164)
+        self.assertEqual(impl["_free"]["bytes"], 88)
+
+    def test_dsp_audit_pinned(self):
+        dsp = self.dsp
+        self.assertGreaterEqual(dsp["images"], 340)
+        by_img = {r["image"]: r for r in dsp["results"]}
+        webcore = next(r for n, r in by_img.items() if n.endswith("WebCore"))
+        self.assertEqual(webcore["media_total"], 6310)
+        for media in ("usada8", "smlad", "pkhbt", "ssat", "sel", "rev16"):
+            self.assertIn(media, webcore["media"])
+        textin = next(r for n, r in by_img.items() if n.endswith("TextInput"))
+        self.assertEqual(textin["media_total"], 13929)
+        accel = next(r for n, r in by_img.items()
+                     if n.endswith("Accelerate.framework/Accelerate"))
+        self.assertEqual(accel["text_words"], 0)  # umbrella stub
+        vdsp = next(r for n, r in by_img.items() if n.endswith("libvDSP.dylib"))
+        self.assertEqual(vdsp["media_total"], 358)
+        self.assertFalse(any("ImageIO.framework/ImageIO" in n
+                             for n in by_img))
+        self.assertFalse(any("QuartzCore.framework/QuartzCore" in n
+                             for n in by_img))
+
+
+class AppleUnicornComparison(unittest.TestCase):
+    """Stage 1.2h-3: Apple's dyld memcpy/memset/strlen/strcmp against the
+    project's implementations on identical inputs, same Unicorn ARM1176
+    hook counting for both sides. Requires the extracted tree and the
+    suite artifacts; skips otherwise."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dyld = Path(".local/root/usr/lib/dyld")
+        cls.ours = Path("out/platform/release/diagnostics/"
+                        "MemoryStringTest/MemoryStringTest")
+        if not cls.dyld.is_file() or not cls.ours.is_file():
+            raise unittest.SkipTest("extracted tree or suite artifacts missing")
+        import collect_apple_unicorn as c
+        apple = c.AppleSide(cls.dyld)
+        ours = c.OurSide(cls.ours)
+        cls.rows = []
+        for size in (64, 256, 1024):
+            cls.rows.extend(c.measure(apple, ours, size))
+
+    def test_copy_hooks_pinned(self):
+        by = {(r["operation"], r["size"], r["implementation"]): r["code_hooks"]
+              for r in self.rows}
+        self.assertEqual(by[("copy", 64, "apple")], 32)
+        self.assertEqual(by[("copy", 256, "apple")], 56)
+        self.assertEqual(by[("copy", 1024, "apple")], 152)
+        # cross-check with the pinned 1.2g-5 counters (same methodology)
+        self.assertEqual(by[("copy", 256, "ours_c")], 1028)
+        self.assertEqual(by[("copy", 256, "ours_a32")], 102)
+
+    def test_apple_faster_than_ours_everywhere(self):
+        by = {(r["operation"], r["size"], r["implementation"]): r["code_hooks"]
+              for r in self.rows}
+        for size in (64, 256, 1024):
+            apple = by[("copy", size, "apple")]
+            self.assertLess(apple, by[("copy", size, "ours_c")])
+            self.assertLess(apple, by[("copy", size, "ours_a32")])
+
+
 if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
