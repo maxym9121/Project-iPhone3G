@@ -1,5 +1,32 @@
 # Stage 1.2g • ARMv6 Performance Research Toolkit
 
+## Подэтап 1.2i-1 — порт arm-mem и гибридные ширины копирования
+
+Стратегия «сначала поиск существующих решений, потом адаптация, потом
+собственная оптимизация»: каталог кандидатов —
+[vendor_survey/memstr_catalog.md](vendor_survey/memstr_catalog.md).
+Порт: [memarm.s](memarm.s) — arm-mem v6l (bavison, BSD-2-Clause,
+[vendor/arm-mem/README.md](vendor/arm-mem/README.md) — происхождение,
+хеши, список адаптаций) под LLVM-IAS/Mach-O с символами
+`_mem_copy_am`/`_mem_move_am`/`_mem_fill_am`. Два отклонения от
+upstream по корректности: (1) medium-путь — явный `align=1` вместо
+неопределённого символа (8-байтовый `ldm` по невыровненному src —
+UNPREDICTABLE на ARM1176); (2) alignment-safety wrapper — невыровненные
+классы обслуживаются собственным байт-точным путём (joint head +
+байт-непрерывные unaligned `ldr`/`str`), т.к. merge-пути upstream
+читают до 3 байт за границей src. Гибриды [memhyb.s](memhyb.s)
+(проект-собственные): `hyb64p0`/`hyb64p1`/`hyb64p2` — 0/1/2 pld на
+64 Б, `hyb128` — 128 Б с каскадом; семантика Apple pre-decrement,
+без overfetch, ABI r4-r8/r10-r11, фолбэк в arm-mem. Все варианты
+сохранены раздельно для будущего физического бенчмарка — победитель по
+Unicorn-хукам не выбирается. Guard: `native/tests_memstr.py` (7 copy +
+3 fill вариантов × размеры 0–1024 × выравнивания × canary × ABI ×
+ISA-аудит, Release и Debug), отчёт out/research/memstr.json (259 строк,
+кодовые хуки — не циклы и не iPhone). Автономный стенд с
+воспроизведением внешних результатов и гейтом на закреплённых числах —
+gitignored `out/exp/memrepro/` (структура Apple `_memcpy`: 64 Б/
+итерация, 8 инструкций, 2×pld шаг 32 Б, 24+n/8 хуков).
+
 ## Подэтап 1.2h-1 — расшифровка оригинальной прошивки
 
 Инструменты расшифровки и разбора оригинального iPhone1,2_4.2.1_8C148

@@ -115,6 +115,14 @@ class Calls:
 
 OPS = ('copy', 'fill', 'length', 'compare')
 VARIANTS = ('c', 'a32')
+# Stage 1.2i-1: per-operation implementation sets (arm-mem port and hybrid
+# width variants implement copy/fill only).
+OP_VARIANTS = {
+    'copy': ('c', 'a32', 'am', 'hyb64p0', 'hyb64p1', 'hyb64p2', 'hyb128'),
+    'fill': ('c', 'a32', 'am'),
+    'length': ('c', 'a32'),
+    'compare': ('c', 'a32'),
+}
 
 
 class MemoryStrings(unittest.TestCase):
@@ -124,7 +132,8 @@ class MemoryStrings(unittest.TestCase):
                 calls = Calls(config)
                 for variant in VARIANTS:
                     calls.mismatch(variant)
-                    for op in OPS:
+                for op in OPS:
+                    for variant in OP_VARIANTS[op]:
                         for n in (*range(18), 31, 32, 33, 63, 64, 65, 255, 256, 257, 1024):
                             width = n + (op in ('length', 'compare'))
                             for x in (0, PAGE-width):
@@ -144,7 +153,7 @@ def report():
         offsets = {'fill': ((0,0), (0,1)), 'length': ((0,0), (1,0))}
         for n in (0, 1, 4, 16, 64, 256, 1024):
             for x, y in offsets.get(op, ((0,0), (1,1), (1,2))):
-                for variant in VARIANTS:
+                for variant in OP_VARIANTS[op]:
                     calls.check(op, variant, n, x, y)
                     rows.append(dict(operation=op, size=n, first_offset=None if op == 'fill' else x,
                                      second_offset=None if op == 'length' else y,

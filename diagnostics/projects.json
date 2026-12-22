@@ -39,7 +39,8 @@
   },
   "MemoryStringTest": {
     "kind": "console",
-    "sources": ["runner.c", "MemoryStringTest.c", "../research/memstr.c", "../research/memstr_a32.s"],
+    "sources": ["runner.c", "MemoryStringTest.c", "../research/memstr.c", "../research/memstr_a32.s",
+                "../research/memarm.s", "../research/memhyb.s"],
     "libs": []
   },
   "DSPTest": {
