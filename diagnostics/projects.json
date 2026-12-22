@@ -93,6 +93,7 @@
       "runner.c",
       "StreamTest.c",
       "../research/memstd.c",
+      "../research/stream_state.c",
       "../research/divstd.c",
       "../research/vendor/lz4/lz4.c"
     ],

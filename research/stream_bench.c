@@ -8,17 +8,28 @@
  *   lz4   - LZ4_compress_default + LZ4_decompress_safe round trip. Streamed
  *           mode compresses independent chunks, so matches cannot cross
  *           chunk boundaries and the ratio degrades -- measured, not assumed.
+ *   lz4_stream - Stage 1.2i-4 "stream%u" modes: the persistent-state feed of
+ *           research/stream_state (one LZ4_initStream, then
+ *           LZ4_compress_fast_continue per chunk over the contiguous input).
+ *           The dictionary continuity recovers most of the ratio the
+ *           independent-chunk modes lose, at PC-reference cost only; the
+ *           guest-side counterpart lives in native/tests_stream.py. A
+ *           separate workload name keeps the pinned 1.2g-8 lz4 mode set
+ *           (research/tests_research.py) untouched.
  *
  * Peak memory is application-level: the sum of live buffer bytes each mode
  * keeps (whole: input + compressed + output; chunked: input window +
- * compressed block area + decode buffer + the per-block size table). CRC
- * table and scalars are constants, reported once in META.
+ * compressed block area + decode buffer + the per-block size table; stream
+ * modes add the contiguous decode window and the static compressor and
+ * decoder states). CRC table and scalars are constants, reported once in
+ * META.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "lz4.h"
+#include "stream_state.c"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -198,6 +209,66 @@ int main(void)
         free(sizes);
         free(win);
         free(dec);
+    }
+
+    /* ---- lz4: persistent-state streaming feed (Stage 1.2i-4) ------------ */
+    static stream_lz4_t feed;   /* 16416 B: static, never on the stack */
+    static stream_lz4d_t feedd; /* 32 B */
+    for (unsigned c = 0; c < CHUNKS_COUNT; c++) {
+        unsigned chunk = CHUNK_SIZES[c];
+        unsigned blocks = (TOTAL + chunk - 1) / chunk;
+        unsigned comp_cap = LZ4_COMPRESSBOUND(chunk);
+        unsigned char *cbuf = (unsigned char *)malloc((size_t)comp_cap * blocks);
+        unsigned char *sizes = (unsigned char *)malloc(sizeof(unsigned) * (size_t)blocks);
+        /* The feed compresses consecutive portions of the contiguous input:
+         * the vendored Note 2 contract needs the previous source bytes to
+         * stay put at the same address, so a per-block scratch copy would
+         * corrupt the history (exactly the failure the guest layer comment
+         * warns about). */
+        unsigned char *out = (unsigned char *)malloc(TOTAL);
+        if (!cbuf || !sizes || !out) { fprintf(stderr, "alloc\n"); return 1; }
+        double ts0 = now_ns();
+        unsigned total_c = 0;
+        for (int r = 0; r < ROUNDS; r++) {
+            total_c = 0;
+            if (!stream_lz4_begin(&feed)) { fprintf(stderr, "feed begin\n"); return 1; }
+            for (unsigned b = 0; b < blocks; b++) {
+                unsigned off = b * chunk;
+                unsigned len = chunk < TOTAL - off ? chunk : TOTAL - off;
+                int cc = stream_lz4_block(&feed, (char *)cbuf + (size_t)b * comp_cap,
+                                          comp_cap, (const char *)input + off, len);
+                if (cc <= 0) { fprintf(stderr, "feed compress %u\n", chunk); return 1; }
+                ((unsigned *)sizes)[b] = (unsigned)cc;
+                total_c += (unsigned)cc;
+            }
+            if (stream_lz4_end(&feed)) { fprintf(stderr, "feed end\n"); return 1; }
+        }
+        double ts1 = now_ns();
+        if (!stream_lz4d_begin(&feedd)) { fprintf(stderr, "feed decode begin\n"); return 1; }
+        for (unsigned b = 0; b < blocks; b++) {
+            unsigned off = b * chunk;
+            unsigned len = chunk < TOTAL - off ? chunk : TOTAL - off;
+            int d = stream_lz4d_block(&feedd, (char *)out + off, len,
+                                      (const char *)cbuf + (size_t)b * comp_cap,
+                                      ((unsigned *)sizes)[b]);
+            if (d != (int)len || memcmp(out + off, input + off, len)) {
+                fprintf(stderr, "feed round trip %u\n", chunk);
+                return 1;
+            }
+        }
+        if (stream_lz4d_end(&feedd)) { fprintf(stderr, "feed decode end\n"); return 1; }
+        /* Upper-bound accounting like the independent-chunk mode (a real feed
+         * would flush each block downstream instead of keeping cbuf), plus
+         * the contiguous decode window and the static compressor/decoder
+         * states the feed keeps alive. */
+        unsigned peak = chunk + TOTAL + comp_cap + (unsigned)sizeof(unsigned) * blocks
+                        + (unsigned)sizeof feed + (unsigned)sizeof feedd;
+        printf("BENCH,lz4_stream,stream%u,%u,%u,%d,%d,%.1f\n", chunk, peak, total_c,
+               total_c * 1000 / TOTAL, 1,
+               (ts1 - ts0) / ((double)ROUNDS * TOTAL));
+        free(cbuf);
+        free(sizes);
+        free(out);
     }
     return 0;
 }
