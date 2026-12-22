@@ -10,6 +10,7 @@ compare ns_per_op between allocators, because PC timing says nothing about
 the physical device.
 """
 import json
+import sys
 import unittest
 from pathlib import Path
 
@@ -544,6 +545,61 @@ class AppleLibcSymbolBasis(unittest.TestCase):
         users = [rec["primary"] for rec in self.first["symbols"]
                  if rec["pld"]]
         self.assertEqual(users, ["_memcpy"])
+
+
+class CryptoOsslAsmGuestNumbers(unittest.TestCase):
+    """Stage 1.2i-3: the OpenSSL armv4 assembly paths metered on ARM1176
+    (Unicorn code hooks, release -Os; not iPhone time). Pins the first
+    measured numbers of the new paths so any later toolchain, wrapper or
+    vendored-file change that shifts the instruction count shows up as a
+    test failure, and asserts the expected direction against the portable
+    C probes measured by native/tests_crypto.py in the same binary."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys_path = str(ROOT / "native")
+        if sys_path not in sys.path:
+            sys.path.insert(0, sys_path)
+        from guest_metrics import Meter
+        from legacy import Workspace
+        from pathlib import Path as P
+        w = Workspace(P("diagnostics/projects.json"), "release")
+        cls.meter = Meter(w.build("CryptoTest"))
+        cls.bounds = [(va, va + size, bool(prot & 2))
+                      for (va, size), (_, _, _, prot) in zip(cls.meter.img.vm, cls.meter.img.segs)
+                      if prot]
+        # the roundtrip probes checksum the shared LCG corpus: fill it once
+        cls.meter.call("__crypto_prepare", (), cls.bounds)
+
+    def probe_hooks(self, name, args=()):
+        self.meter.call(name, args, self.bounds)
+        return self.meter.metrics()["code_hooks"]
+
+    def test_official_vectors_pass_and_pinned(self):
+        self.assertEqual(self.meter.call("__crypto_ossl_selftest", (), self.bounds)[0], 0)
+        self.assertEqual(self.probe_hooks("__crypto_ossl_selftest"), 21587)
+
+    def test_aes_block_numbers_pinned_and_faster_than_c(self):
+        self.assertEqual(self.meter.call("__crypto_ossl_aes128_roundtrip", (), self.bounds)[0], 1813)
+        self.assertEqual(self.probe_hooks("__crypto_ossl_aes128_roundtrip"), 2876)
+        self.assertEqual(self.meter.call("__crypto_ossl_aes256_roundtrip", (), self.bounds)[0], 2488)
+        self.assertEqual(self.probe_hooks("__crypto_ossl_aes256_roundtrip"), 3896)
+        c128 = self.probe_hooks("__crypto_aes128_roundtrip")
+        c256 = self.probe_hooks("__crypto_aes256_roundtrip")
+        self.assertEqual((c128, c256), (14167, 19222))
+        self.assertLess(2876, c128 // 2, "asm AES-128 must stay well under half the C hooks")
+        self.assertLess(3896, c256 // 2, "asm AES-256 must stay well under half the C hooks")
+
+    def test_chacha_numbers_pinned(self):
+        for n, hooks_asm in ((64, 3569), (256, 13127), (1024, 51359), (4096, 204287)):
+            got = self.meter.call("__crypto_ossl_chacha_roundtrip", (n,), self.bounds)[0]
+            self.assertTrue(got, f"ossl chacha roundtrip {n} failed")
+            self.assertEqual(self.probe_hooks("__crypto_ossl_chacha_roundtrip", (n,)), hooks_asm)
+        # same keystream as the portable C path, byte for byte
+        for n in (64, 4096):
+            c = self.meter.call("__crypto_chacha_roundtrip", (n,), self.bounds)[0]
+            a = self.meter.call("__crypto_ossl_chacha_roundtrip", (n,), self.bounds)[0]
+            self.assertEqual(c, a, f"chacha{n}: asm stream must equal the C stream")
 
 
 if __name__ == "__main__":

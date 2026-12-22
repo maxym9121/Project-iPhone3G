@@ -45,7 +45,8 @@
   },
   "DSPTest": {
     "kind": "console",
-    "sources": ["runner.c", "DSPTest.c", "../research/dsp.c", "../research/dsp_a32.s"],
+    "sources": ["runner.c", "DSPTest.c", "../research/dsp.c", "../research/dsp_a32.s",
+                "../research/dspvfp_px.c", "../research/dspvfp_px.s"],
     "libs": []
   },
   "LZ4Test": {
@@ -71,9 +72,11 @@
   "CryptoTest": {
     "kind": "console",
     "sources": ["runner.c", "CryptoTest.c", "../research/crypto.c", "../research/crypto_selftest.c",
+                "../research/cryptoasm.c", "../research/vendor/openssl-arm/ossl_aes_armv4.S",
+                "../research/vendor/openssl-arm/ossl_chacha_armv4.S",
                 "../research/memstd.c", "../research/divstd.c"],
     "libs": [],
-    "no_builtin_sources": ["../research/memstd.c", "../research/divstd.c"]
+    "no_builtin_sources": ["../research/cryptoasm.c", "../research/memstd.c", "../research/divstd.c"]
   },
   "AllocatorTest": {
     "kind": "console",

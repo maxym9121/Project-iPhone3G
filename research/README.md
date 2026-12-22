@@ -1,5 +1,22 @@
 # Stage 1.2g • ARMv6 Performance Research Toolkit
 
+## Подэтап 1.2i-3 — OpenSSL armv4-ассемблер для AES и ChaCha20
+
+Порт OpenSSL ARMv4-ядер (Apache-2.0, OpenSSL 3.x) под LLVM-IAS/Mach-O:
+[vendor/openssl-arm/](vendor/openssl-arm/README.md) — provenance (NetBSD
+pregen `5be724c38d`, hashes), LICENSE, детерминированный генератор
+`convert_from_netbsd_pregen.py`. Freestanding-обёртки
+[cryptoasm.c](cryptoasm.c)/[cryptoasm.h](cryptoasm.h)
+(`crypto_ossl_*`, selftest на тех же векторах FIPS-197/RFC 8439);
+CryptoTest diagnose гоняет векторы и round-trip по asm-путям в обоих
+профилях; `native/tests_crypto.py` — gates + --report
+(out/research/crypto_guest.json, 14 строк с колонкой impl). Счётчики
+(хуки ARM1176, не циклы): AES-128 цикл на блок 14 167 → 2 876 (4.93×),
+AES-256 19 222 → 3 896, ChaCha20 xor4096 292 061 → 204 287 (1.43×).
+T-таблицы AES не constant-time (помечено); ChaCha20 скаляр — CT.
+NEON выпилен `__ARM_MAX_ARCH__=6`; data-in-code регионы обязательны
+(assert ld64 при пересечении границ атомов).
+
 ## Подэтап 1.2i-1 — порт arm-mem и гибридные ширины копирования
 
 Стратегия «сначала поиск существующих решений, потом адаптация, потом

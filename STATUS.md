@@ -1,5 +1,39 @@
 # Журнал проверки
 
+## 1.2i-3 • OpenSSL armv4-ассемблер для AES и ChaCha20
+
+Порт OpenSSL ARMv4-ядер (Apache-2.0, OpenSSL 3.x; provenance с URL/
+коммитами/SHA-256 и списком адаптаций — `research/vendor/openssl-arm/
+README.md`; pregen-исходники взяты из зеркала NetBSD trunk
+`5be724c38d`, perl не запускался; детерминированный генератор
+`convert_from_netbsd_pregen.py` — повторный прогон byte-stable) под
+LLVM-IAS/Mach-O: сняты `.type/.size`, глобальные `AES_*`/`ChaCha20_ctr32`
+стали file-local с тонкими `b`-стабами проекта
+(`_crypto_ossl_*_asm`, внутренние метки не переименованы); константные
+пулы внутри `__text` обёрнуты `.data_region jt32`/`.end_data_region`
+(регионы не пересекают границы атомов — иначе assert ld64), строка
+CRYPTOGAMS дополнена до кратности 4; NEON выпилен `__ARM_MAX_ARCH__=6`
+из vendored `arm_arch.h` (без вырезания кода). Freestanding-обёртки
+`research/cryptoasm.c/.h` (+`crypto_ossl_selftest()` — те же векторы
+FIPS-197 C.1/C.2/C.3 и RFC 8439 через asm-пути; контекст 488 байт
+воспроизводит view OpenSSL `AES_KEY`, проверяется guard'ом; ChaCha-хвост
+<64 Б на статическом scratch; счётчик 32-бит без переноса в nonce —
+≥256 GiB вне скоупа, задокументировано). CryptoTest diagnose: векторы +
+round-trip по asm-путям (коды 15-18/21-29/110), diagnose()==0 в обоих
+профилях, byte-repro OK в -O2/-O3/-Os (tests_opt_matrix); бюджеты
+16M не поднимались (diagnose 682 тыс. хуков release / 2.2M debug).
+Счётчики (кодовые хуки Unicorn ARM1176 — не циклы и не iPhone; release
+-Os): official vectors 62 131 → 21 587 (2.9×); AES-128 полный цикл
+на блок 14 167 → 2 876 (**4.93×**); AES-256 19 222 → 3 896 (4.93×);
+ChaCha20 xor 64 Б 4 907 → 3 569 (1.37×), 4096 Б 292 061 → 204 287
+(1.43×). Чек-суммы asm == C == хост-референсы (посимвольное равенство
+asm==C на 256/1024/4096). ISA-аудит A32 чист (3115 инструкций, 0
+Thumb/NEON/v7); ABI r4-r11 сохраняется (Meter). Constant-time (честно):
+AES на T-таблицах НЕ CT (cache-timing, унаследовано от OpenSSL; сценарий
+применения помечен, CT-альтернатива — BearSSL aes_ct, осознанно
+медленнее); ChaCha20 скаляр — CT (ARX). Физическая валидация не
+выполнялась.
+
 ## 1.2i-1 • порт arm-mem и гибридные ширины копирования
 
 `research/memarm.s` — порт arm-mem v6l (bavison, BSD-2-Clause;
