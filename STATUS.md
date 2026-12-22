@@ -1,5 +1,48 @@
 # Журнал проверки
 
+## 1.2i-2 • pixman arm-simd (ARMv6) — первые четыре функции композитинга
+
+Порт pixman arm-simd (MIT, upstream-бенчмарки авторов делались на
+Raspberry Pi 1 = ARM1176; provenance: URL/хеши/лицензия/адаптации —
+`research/vendor/pixman/README.md`) под LLVM-IAS/Mach-O с полным
+скелетом `generate_composite_function` (3-фазный pld-префетч
+leading/middle/trailing, narrow/medium/wide пути, pixld/pixst-чанки,
+spill line-vars, upstream `.word`-трюк для line-saved regs):
+`src_0565_8888` (r5g6b5 → a8r8g8b8), `src_x888_0565` (обратное
+усечение, 2 пикселя/слово), `add_8_8` (sat8, read-modify-write),
+`over_8888_8888` (premultiplied OVER; нулевой src — точный пропуск).
+Символы `_dsp_px_*`; C-референсы с точной семантикой pixman (включая
+lane-wise round 257/256) — `research/dspvfp_px.c/.h`; конвертер
+`research/pixman_port/convert_pixman.py` воспроизводится байт-в-байт.
+Адаптации: слияние трёх исходников без cpp, GNU-подстановка параметров →
+backslash-форма (`\&`-склейка не поддержана LLVM 15 — целые мнемоники в
+параметрах), `.irp`-итераторы явными, `adceqs`→`adcseq`, `stm&cond&db`→
+`stmdb`, `%(PROCESS_OFF)` для счётчика over-цикла, литеральные пулы +
+`.ltorg` сохранены. Найдено предусловие upstream: width==0 скелетом не
+поддержан (narrow-путь `preload_line` зацикливается при src_bpp >
+dst_w_bpp — затрагивает только `src_x888_0565`); pixman никогда не
+вызывает fast path с пустой строкой — проверяющие оболочки пропускают
+w==0 только для этого ядра (прокомментировано). Guard
+(`native/tests_dsp.py::test_pixman_kernels`, release+debug, варианты
+c и a32): ширины 0-255 вокруг порогов, h=1..3 с шагами, смещения всех
+классов выравнивания (все ветки leading_15bytes), страничные края,
+крайние пиксели, in-place (доказательство in-place == out-of-place
+через третий буфер), canary — всё байт-в-байт против Python-модели и
+C-референса. ISA-аудит: 4120 A32 release / 5160 debug, 0 NEON/
+movw-movt; статическая гистограмма `over_8888_8888` — uxtb16×86,
+mla×86, uxtab16×86, sel×43, uqadd8×43, pld×24 — профиль совпадает с
+WebCore-переписью 1.2h. ABI r4-r8/r10-r11 (Meter на каждом вызове);
+аргументы 5-6 на стеке (ARGS_STACK_OFFSET=36). Счётчики (маргинальные
+хуки на элемент, n=256 против 64, aligned, release; хуки ≠ циклы ≠
+iPhone; ldm/stm = 1 хук на чанк, pld — хинт без memory-хуков):
+565→8888: pixman **8.51/пикс** против dsp.c A32 17.0 и C 22.0;
+8888→565: **5.5/пикс** (в dsp.c пары нет) против C 15.0; sat8-add:
+**0.79/байт** против A32 1.75 и C 8.0; blend-класс (семантики разные —
+сравнение ориентировочное): **14.6/пикс** против 49.0. diagnose()==0
+в обоих профилях; opt_matrix -O2/-O3/-Os — байт-воспроизводимость +
+diagnose 0; бюджеты DSPTest 20M (release-diagnose 5.67M). Физическая
+валидация не выполнялась.
+
 ## 1.2i-3 • OpenSSL armv4-ассемблер для AES и ChaCha20
 
 Порт OpenSSL ARMv4-ядер (Apache-2.0, OpenSSL 3.x; provenance с URL/

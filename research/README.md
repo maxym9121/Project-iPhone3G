@@ -1,5 +1,24 @@
 # Stage 1.2g • ARMv6 Performance Research Toolkit
 
+## Подэтап 1.2i-2 — pixman arm-simd (ARMv6): композитинг
+
+Порт pixman arm-simd (MIT) под LLVM-IAS/Mach-O: [vendor/pixman/
+README.md](vendor/pixman/README.md) — provenance, лицензия, адаптации;
+конвертер [pixman_port/convert_pixman.py](pixman_port/convert_pixman.py)
+(воспроизводится байт-в-байт). Функции: `src_0565_8888`,
+`src_x888_0565`, `add_8_8`, `over_8888_8888` (символы `_dsp_px_*`,
+скелет generate_composite_function: 3-фазный pld-префетч,
+narrow/medium/wide пути). C-референсы с точной семантикой pixman —
+[dspvfp_px.c](dspvfp_px.c)/[.h](dspvfp_px.h); guard
+`native/tests_dsp.py::test_pixman_kernels` (2D-матрица: ширины вокруг
+порогов скелета, все классы выравнивания, in-place, canary, крайние
+пиксели — против Python-модели и C-референса, release+debug). Отчёт
+out/research/dsp.json (280 строк; хуки на элемент — не циклы): 565→8888
+8.51/пикс (A32 dsp.c 17.0), 8888→565 5.5, sat8-add 0.79/байт (A32
+1.75), OVER 14.6/пикс. Предусловие upstream: width==0 не поддержан
+скелетом (задокументировано, оболочки пропускают только для
+src_x888_0565).
+
 ## Подэтап 1.2i-3 — OpenSSL armv4-ассемблер для AES и ChaCha20
 
 Порт OpenSSL ARMv4-ядер (Apache-2.0, OpenSSL 3.x) под LLVM-IAS/Mach-O:

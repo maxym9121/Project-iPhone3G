@@ -39,44 +39,99 @@
   },
   "MemoryStringTest": {
     "kind": "console",
-    "sources": ["runner.c", "MemoryStringTest.c", "../research/memstr.c", "../research/memstr_a32.s",
-                "../research/memarm.s", "../research/memhyb.s"],
+    "sources": [
+      "runner.c",
+      "MemoryStringTest.c",
+      "../research/memstr.c",
+      "../research/memstr_a32.s",
+      "../research/memarm.s",
+      "../research/memhyb.s"
+    ],
     "libs": []
   },
   "DSPTest": {
     "kind": "console",
-    "sources": ["runner.c", "DSPTest.c", "../research/dsp.c", "../research/dsp_a32.s",
-                "../research/dspvfp_px.c", "../research/dspvfp_px.s"],
+    "sources": [
+      "runner.c",
+      "DSPTest.c",
+      "../research/dsp.c",
+      "../research/dsp_a32.s",
+      "../research/dspvfp_px.c",
+      "../research/dspvfp_px.s"
+    ],
     "libs": []
   },
   "LZ4Test": {
     "kind": "console",
-    "sources": ["runner.c", "LZ4Test.c", "../research/memstd.c", "../research/divstd.c", "../research/vendor/lz4/lz4.c"],
+    "sources": [
+      "runner.c",
+      "LZ4Test.c",
+      "../research/memstd.c",
+      "../research/divstd.c",
+      "../research/vendor/lz4/lz4.c"
+    ],
     "libs": [],
-    "defines": ["LZ4_FREESTANDING=1", "LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION=1",
-                "LZ4_memcpy=__builtin_memcpy", "LZ4_memset=__builtin_memset", "LZ4_memmove=__builtin_memmove"],
-    "include_dirs": ["../research/vendor/lz4/fscompat"],
-    "no_builtin_sources": ["../research/memstd.c", "../research/divstd.c"],
+    "defines": [
+      "LZ4_FREESTANDING=1",
+      "LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION=1",
+      "LZ4_memcpy=__builtin_memcpy",
+      "LZ4_memset=__builtin_memset",
+      "LZ4_memmove=__builtin_memmove"
+    ],
+    "include_dirs": [
+      "../research/vendor/lz4/fscompat"
+    ],
+    "no_builtin_sources": [
+      "../research/memstd.c",
+      "../research/divstd.c"
+    ],
     "copyright": "../research/vendor/lz4/LICENSE"
   },
   "StreamTest": {
     "kind": "console",
-    "sources": ["runner.c", "StreamTest.c", "../research/memstd.c", "../research/divstd.c", "../research/vendor/lz4/lz4.c"],
+    "sources": [
+      "runner.c",
+      "StreamTest.c",
+      "../research/memstd.c",
+      "../research/divstd.c",
+      "../research/vendor/lz4/lz4.c"
+    ],
     "libs": [],
-    "defines": ["LZ4_FREESTANDING=1", "LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION=1",
-                "LZ4_memcpy=__builtin_memcpy", "LZ4_memset=__builtin_memset", "LZ4_memmove=__builtin_memmove"],
-    "include_dirs": ["../research/vendor/lz4/fscompat"],
-    "no_builtin_sources": ["../research/memstd.c", "../research/divstd.c"],
+    "defines": [
+      "LZ4_FREESTANDING=1",
+      "LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION=1",
+      "LZ4_memcpy=__builtin_memcpy",
+      "LZ4_memset=__builtin_memset",
+      "LZ4_memmove=__builtin_memmove"
+    ],
+    "include_dirs": [
+      "../research/vendor/lz4/fscompat"
+    ],
+    "no_builtin_sources": [
+      "../research/memstd.c",
+      "../research/divstd.c"
+    ],
     "copyright": "../research/vendor/lz4/LICENSE"
   },
   "CryptoTest": {
     "kind": "console",
-    "sources": ["runner.c", "CryptoTest.c", "../research/crypto.c", "../research/crypto_selftest.c",
-                "../research/cryptoasm.c", "../research/vendor/openssl-arm/ossl_aes_armv4.S",
-                "../research/vendor/openssl-arm/ossl_chacha_armv4.S",
-                "../research/memstd.c", "../research/divstd.c"],
+    "sources": [
+      "runner.c",
+      "CryptoTest.c",
+      "../research/crypto.c",
+      "../research/crypto_selftest.c",
+      "../research/cryptoasm.c",
+      "../research/vendor/openssl-arm/ossl_aes_armv4.S",
+      "../research/vendor/openssl-arm/ossl_chacha_armv4.S",
+      "../research/memstd.c",
+      "../research/divstd.c"
+    ],
     "libs": [],
-    "no_builtin_sources": ["../research/cryptoasm.c", "../research/memstd.c", "../research/divstd.c"]
+    "no_builtin_sources": [
+      "../research/cryptoasm.c",
+      "../research/memstd.c",
+      "../research/divstd.c"
+    ]
   },
   "AllocatorTest": {
     "kind": "console",
@@ -88,7 +143,12 @@
   },
   "AllocProbeTest": {
     "kind": "console",
-    "sources": ["runner.c", "AllocProbeTest.c", "../research/tlsf_case.c", "../research/vendor/tlsf/tlsf.c"],
+    "sources": [
+      "runner.c",
+      "AllocProbeTest.c",
+      "../research/tlsf_case.c",
+      "../research/vendor/tlsf/tlsf.c"
+    ],
     "libs": [],
     "copyright": "../research/vendor/tlsf/LICENSE"
   },
