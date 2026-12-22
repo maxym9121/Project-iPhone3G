@@ -1,5 +1,38 @@
 # Журнал проверки
 
+## 1.2h-V • независимая проверка 1.2h и каталоги open-source ARMv6
+
+Воспроизведение (агент apple-baseline-analyst): `apple_baseline.py`,
+`collect_apple_unicorn.py`, `dsp_audit.py` перезапущены с выводом в
+gitignored `out/research/verify/` — все числа IDENTICAL (адреса/байты/
+инструкции/census всех функций; все 36 строк Unicorn-сравнения; 351
+образ DSP-переписи; disasm-листинги побайтно). Независимая сверка
+документации с артефактами (основной агент): ~60 контрольных чисел из
+STATUS/APPLE_BASELINE_REPORT/research-README сверены с apple_impl/
+apple_vs_ours/dsp_audit/dmg_integrity/fs_extract — все подтверждены;
+отсутствие главных бинарников CF/Foundation/UIKit/CoreGraphics/
+libSystem.B подтверждено независимо. Полный аудит кеша
+(`research/apple_cache_audit.py`): 360 записей = 124 валидных (все
+cputype 12, filetype 6 dylib, все с усечённым linkedit) + 199 записей
+без пути + 37 с путём, но без Mach-O-заголовка → «232 висячие» в
+APPLE_BASELINE_REPORT/SYSTEM_IMAGES исправлено на 236. Исчерпывающий
+поиск Mach-O по дереву (15 713 файлов → 227 Mach-O) и обоим рамдискам
+(4 IOKit-плагина) — фреймворк-бинарников нет нигде. Символ-базис libc
+dyld (`research/apple_libc_symbols.py`): 1107 символов LC_SYMTAB, 833
+кандидата будущих сравнений (div-хелперы 496/544 Б без literal-пулов,
+bzero, str-семейство; memcmp/memchr в dyld отсутствуют); +11 тестов
+(`research/tests_research.py` теперь 41). Каталоги open-source
+ARMv6/ARM11 (`research/vendor_survey/`, desk research без измерений):
+12 проектов mem/str + 20 проектов кодеков с лицензиями/историей/
+чек-листами адаптации; shortlist: arm-mem (BSD-2, под ARM1176/RPi 1),
+fastarm (MIT), bionic donut (Apache-2.0, известный overread «cheap
+ARM9 preload» вырезан при портировании не был — arm-mem выбран вместо),
+NetBSD strlen (uqadd8+clz), newlib strcmp-armv6 (ldrd+uadd8/sel);
+pixman arm-simd (MIT, бенчмарки upstream на Pi 1), OpenSSL armv4-asm
+(Apache-2.0, есть `__APPLE__`-ветки), zlib-ng slide_hash_armv6
+(UQSUB16); LZ4-asm не существует (подтверждено). Тесты: tests_research
+41, tests_image 8, корневой unittest 5 — OK.
+
 ## Инфраструктура оркестрации • между 1.2h и 1.2i
 
 Проектная конфигурация Claude Code (`.claude/settings.json`): `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` (существующие настройки `.claude/settings.local.json` не изменены). Специализированные агенты в `.claude/agents/` (наследуют модель сессии; Agent/Workflow в списках tools отсутствуют — субагенты не создают собственных): apple-baseline-analyst (оригинальные библиотеки Apple, полнота dyld cache), armv6-memopt (ARMv6 Assembly и функции памяти), dsp-vfp-imaging, lz4-streaming, crypto-aes-chacha, toolchain-lto, independent-verifier (независимая проверка), open-source-survey (поиск существующих оптимизированных ARMv6/ARM11 реализаций — стратегия «сначала поиск существующих решений, затем адаптация, затем собственная супероптимизация»). Координация: тяжёлые сборки и тестовые наборы — только по одному, запускает основной агент; зоны файлов разведены (описаны в каждом агенте) во избежание конфликтов правок; коммиты и публикация — основной агент.

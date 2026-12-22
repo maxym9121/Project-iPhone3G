@@ -381,6 +381,171 @@ class AppleUnicornComparison(unittest.TestCase):
             self.assertLess(apple, by[("copy", size, "ours_a32")])
 
 
+class AppleCacheCompleteness(unittest.TestCase):
+    """Stage 1.2h verification: full inventory of every entry of the
+    truncated dyld_v1 cache plus the exhaustive Mach-O sweep of the
+    extracted tree (rootfs and, when present in .local/work, the
+    decrypted ramdisk volumes). Pinned numbers are deterministic
+    header outcomes; skips without the extracted .local tree."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cache_json = Path("out/research/verify/cache_full_audit.json")
+        cls.macho_json = Path("out/research/verify/macho_inventory.json")
+        if not Path(".local/dyld_shared_cache_armv6").is_file() \
+                or not Path(".local/root").is_dir():
+            raise unittest.SkipTest("extracted 8C148 tree not present")
+        if not cls.cache_json.is_file() or not cls.macho_json.is_file():
+            import apple_cache_audit
+            assert apple_cache_audit.main() == 0
+        cls.cache = json.loads(cls.cache_json.read_text())
+        cls.tree = json.loads(cls.macho_json.read_text())
+
+    def test_cache_table_360_entries_124_valid_all_truncated(self):
+        s = self.cache["summary"]
+        self.assertEqual(s["entries_total"], 360)
+        self.assertEqual(s["valid_images"], 124)
+        self.assertEqual(s["valid_truncated"], 124)
+        self.assertEqual(s["valid_complete"], 0)
+        self.assertEqual(s["valid_with_parse_error"], 0)
+        self.assertEqual(s["cputypes"], [12])
+        self.assertEqual(s["filetypes"], [6])
+
+    def test_stale_entries_decompose_exactly(self):
+        s = self.cache["summary"]
+        # 360 = 124 valid + 199 entries whose pathFileOffset does not
+        # resolve to a '/'-path + 37 pathful entries without a Mach-O
+        # header at their mapped offset (the dsp_audit parse errors).
+        self.assertEqual(s["stale_no_path"], 199)
+        self.assertEqual(s["stale_bad_magic"], 37)
+        self.assertEqual(s["stale_unmapped"], 0)
+        self.assertEqual(s["valid_images"] + s["stale_no_path"]
+                         + s["stale_bad_magic"], 360)
+
+    def test_framework_binaries_absent_from_tree(self):
+        t = self.tree
+        self.assertEqual(set(t["frameworks_absent_from_tree"]),
+                         {"CoreFoundation", "Foundation", "UIKit",
+                          "CoreGraphics", "libSystem.B"})
+        self.assertTrue(all(t["frameworks_absent_from_tree"].values()))
+        self.assertEqual(
+            t["framework_probes"]["CoreFoundation"]["any_path_matches"], [])
+        # the only path containing "UIKit" is a support daemon, not the
+        # framework binary
+        for path in t["framework_probes"]["UIKit"]["any_path_matches"]:
+            self.assertIn("/Support/", path)
+
+    def test_ramdisks_contain_no_framework_binaries(self):
+        t = self.tree
+        rd = [r for r in t["results"] if r["source"] != "rootfs_tree"]
+        self.assertEqual(len(rd), 4)
+        for r in rd:
+            self.assertTrue(r["path"].startswith(
+                "/System/Library/Extensions/"), r["path"])
+            self.assertEqual(r["cputype_name"], "arm")
+
+    def test_rootfs_tree_macho_census(self):
+        t = self.tree
+        self.assertEqual(t["rootfs_macho_files"], 227)
+        self.assertEqual(t["macho_files"], 231)
+        self.assertEqual(t["kind_counts"]["fat"], 0)
+        self.assertEqual(t["filetypes"], [1, 2, 6, 7, 8])
+
+
+class AppleLibcSymbolBasis(unittest.TestCase):
+    """Stage 1.2h verification: complete LC_SYMTAB basis of the dyld
+    static libc subset. Deterministic capstone outcomes recomputed from
+    the dyld image on every run (twice, as a determinism gate); skips
+    without the extracted tree."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dyld = Path(".local/root/usr/lib/dyld")
+        if not cls.dyld.is_file():
+            raise unittest.SkipTest("extracted 8C148 tree not present")
+        import apple_libc_symbols
+        cls.first = apple_libc_symbols.build(cls.dyld)
+        cls.second = apple_libc_symbols.build(cls.dyld)
+        cls.by_name = {}
+        for rec in cls.first["symbols"]:
+            for name in rec["names"]:
+                cls.by_name[name] = rec
+
+    def test_deterministic_rebuild(self):
+        a, b = self.first, self.second
+        a.pop("generated_at"), b.pop("generated_at")
+        self.assertEqual(a, b)
+
+    def test_basis_totals_pinned(self):
+        s = self.first["summary"]
+        self.assertEqual(s["symtab_symbols"], 1107)
+        self.assertEqual(s["code_symbol_values"], 842)
+        self.assertEqual(s["code_symbol_names"], 861)
+        self.assertEqual(s["alias_names"], 19)
+        self.assertEqual(s["text_bytes"], 147160)
+        self.assertEqual(s["instructions"], 32219)
+        self.assertEqual(s["undecoded_words"], 4652)
+        self.assertEqual(s["pld_total"], 4)
+        self.assertEqual(s["ldm_total"], 1763)
+        self.assertEqual(s["stm_total"], 2613)
+        self.assertEqual(s["media_total"], 67)
+        self.assertEqual(s["vfp_total"], 91)
+        self.assertEqual(s["measured_in_1_2h"], 9)
+        self.assertEqual(s["candidates"], 833)
+
+    def test_measured_functions_match_1_2h(self):
+        by = self.by_name
+        self.assertEqual((by["_memcpy"]["bytes"], by["_memcpy"]["pld"],
+                          by["_memcpy"]["ldm_total"], by["_memcpy"]["stm_total"]),
+                         (812, 4, 10, 10))
+        self.assertEqual(by["_memcpy"]["names"], ["_memcpy", "_memmove"])
+        self.assertEqual((by["_memset"]["bytes"], by["_memset"]["instructions"]),
+                         (24, 6))
+        self.assertEqual((by["_strlen"]["bytes"], by["_strlen"]["instructions"]),
+                         (104, 26))
+        self.assertEqual((by["_strcmp"]["bytes"], by["_strcmp"]["instructions"]),
+                         (28, 7))
+        self.assertEqual((by["_malloc"]["bytes"], by["_free"]["bytes"]),
+                         (164, 88))
+
+    def test_division_helpers_present_and_pinned(self):
+        by = self.by_name
+        self.assertEqual(by["___udivsi3"]["names"],
+                         ["___aeabi_uidiv", "___udivsi3"])
+        self.assertEqual((by["___udivsi3"]["bytes"],
+                          by["___udivsi3"]["instructions"]), (496, 124))
+        self.assertEqual(by["___divsi3"]["names"],
+                         ["___aeabi_idiv", "___divsi3"])
+        self.assertEqual((by["___divsi3"]["bytes"],
+                          by["___divsi3"]["instructions"]), (544, 136))
+        self.assertEqual((by["___umodsi3"]["bytes"],
+                          by["___umodsi3"]["instructions"]), (328, 82))
+        self.assertEqual((by["___modsi3"]["bytes"],
+                          by["___modsi3"]["instructions"]), (352, 88))
+        self.assertEqual((by["___divdi3"]["bytes"],
+                          by["___divdi3"]["instructions"],
+                          by["___divdi3"]["media_total"]), (1504, 376, 8))
+
+    def test_string_candidates_pinned(self):
+        by = self.by_name
+        self.assertEqual((by["_strncpy"]["bytes"],
+                          by["_strncpy"]["instructions"]), (46, 10))
+        self.assertEqual((by["_strcpy"]["bytes"],
+                          by["_strcpy"]["instructions"]), (20, 5))
+        self.assertEqual(by["___bzero"]["names"], ["___bzero", "_bzero"])
+        self.assertEqual((by["___bzero"]["bytes"],
+                          by["___bzero"]["instructions"],
+                          by["___bzero"]["stm_total"]), (248, 62, 7))
+        # dyld's libc subset has no memcmp/memchr (nothing imports them)
+        self.assertNotIn("_memcmp", by)
+        self.assertNotIn("_memchr", by)
+
+    def test_pld_only_in_memcpy(self):
+        users = [rec["primary"] for rec in self.first["symbols"]
+                 if rec["pld"]]
+        self.assertEqual(users, ["_memcpy"])
+
+
 if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
