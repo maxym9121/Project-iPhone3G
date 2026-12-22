@@ -28,6 +28,7 @@ if __name__=="__main__":
     run("tests_platform")
     run("tests_memstr")
     run("tests_memstr_opt")
+    run("tests_opt_matrix")
     run("tests_dsp")
     run("tests_alloc")
     run("tests_lz4")
