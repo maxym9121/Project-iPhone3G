@@ -31,17 +31,18 @@ def inspect_ipsw(file):
 def inventory(source):
     errors={}
     items={}
-    def add(key,b,offset=0):
+    def add(key,b,offset=0,cache=False):
         try:
-            image=Image(b,offset)
+            image=Image(b,offset,cache=cache)
             if image.kind not in (6,7,8):return
             items[key]=dict(exports=sorted(image.exports),dependencies=image.deps,
-                            install=image.install,commands=list(map(hex,image.commands)))
+                            install=image.install,commands=list(map(hex,image.commands)),
+                            truncated=image.truncated)
         except (ValueError,struct.error,IndexError) as err:
             errors[key]=str(err)
     if source.is_file():
         buf=source.read_bytes()
-        for key,offset in cache_index(buf).items(): add(key,buf,offset)
+        for key,offset in cache_index(buf).items(): add(key,buf,offset,cache=True)
     else:
         need(source.is_dir(),"missing input")
         for path in source.rglob("*"):
@@ -54,8 +55,11 @@ def inventory(source):
 
 def match(path,images):
     image=Image(path.read_bytes())
-    return {s:("unavailable" if d not in images else "export" if s in images[d]["exports"] else "not found")
-            for s,d in image.imports.items()}
+    def state(sym,dep):
+        if dep not in images: return "unavailable"
+        if images[dep].get("truncated"): return "unknown (truncated linkedit)"
+        return "export" if sym in images[dep]["exports"] else "not found"
+    return {s:state(s,d) for s,d in image.imports.items()}
 
 
 if __name__=="__main__":

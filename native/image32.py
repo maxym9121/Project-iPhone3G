@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import struct
 from struct import unpack_from
 
 
@@ -61,7 +62,11 @@ def trie(data):
 
 
 class Image:
-    def __init__(self, data, header=0):
+    def __init__(self, data, header=0, cache=False):
+        """cache=True: the image lives inside a dyld_v1 cache file. The
+        8C148 restore cache truncates some images' __LINKEDIT at the end
+        of the file, so segment sizes are clamped to the bytes actually
+        present instead of failing."""
         self.b = b = slice6(data)
         magic,cpu,sub,self.kind,count,total,self.flags = unpack_from("<7I", b, header)
         need((magic,cpu,sub)==(0xfeedface,12,6), "expected thin ARMv6")
@@ -71,6 +76,7 @@ class Image:
         self.vm=[]
         self.entry = self.target = self.signature = None
         self.literals = []
+        self.truncated = False  # cache mode: linkedit cut at end of file
         p = header+28
         end = p+total
         need(count<=4096 and end<=len(b), "header size")
@@ -82,7 +88,11 @@ class Image:
             c = b[p:p+n]
             if cmd==1:
                 va,vs,off,sz,_,prot,num = unpack_from("<7I",c,24)
-                need(off+sz<=len(b) and n==56+68*num, "segment range")
+                need(n==56+68*num, "segment range")
+                if cache and off+sz>len(b):
+                    sz = max(0, len(b)-off)
+                    self.truncated = True
+                need(off+sz<=len(b), "segment range")
                 self.vm.append((va,vs))
                 self.segs.append((va,off,sz,prot))
                 for i in range(num):
@@ -111,11 +121,19 @@ class Image:
         need(p==end,"command count")
         if table:
             a,num,st,length=table
-            need(a+12*num<=len(b) and st+length<=len(b),"symbol table")
+            if not cache:
+                need(a+12*num<=len(b) and st+length<=len(b),"symbol table")
             for i in range(num):
+                if a+i*12+12>len(b): break
                 idx,t,sect,d,val=unpack_from("<IBBHI",b,a+i*12)
                 if t&224: continue
-                name=string(b,st+idx,st+length)
+                stop=b.find(b"\0",st+idx,min(len(b),st+length))
+                if stop<=st+idx:
+                    if cache:
+                        self.truncated = True
+                        break
+                    raise ValueError("unterminated symbol name")
+                name=b[st+idx:stop].decode("utf8","replace")
                 self.syms[name]=(val,d,t)
                 if t&1 and not t&14:
                     ordinal=d>>8
@@ -123,8 +141,19 @@ class Image:
                 elif t&1 and not t&16: self.exports.add(name)
         if exports and exports[1]:
             a,n=exports
+            if cache and a+n>len(b):
+                n=max(0,len(b)-a)
             need(a+n<=len(b),"exports range")
-            self.exports=trie(b[a:a+n])
+            if n:
+                if cache:
+                    # A truncated trie can be garbage; keep the symtab
+                    # exports instead of failing the whole image.
+                    try:
+                        self.exports=trie(b[a:a+n])
+                    except (ValueError,struct.error,IndexError):
+                        pass
+                else:
+                    self.exports=trie(b[a:a+n])
 
     def offset(self,ptr):
         for addr,off,n,_ in self.segs:
@@ -158,6 +187,13 @@ class Image:
 
 
 def cache_index(b):
+    """Map install name -> file offset for every valid image entry.
+
+    The 8C148 restore cache ships entries left over from earlier cache
+    builds: their pathFileOffset no longer points at a NUL-terminated
+    '/...' path and their address no longer holds an image (124 of 360
+    are valid there). Stale entries are skipped, never raised; the
+    caller sees only images that actually exist in the file."""
     need(b[:16].startswith(b"dyld_v1") and b"armv6" in b[:16],"legacy armv6 cache")
     mo,mc,io,ic=unpack_from("<4I",b,16)
     need(mc<=128 and ic<=100000 and io+32*ic<=len(b),"cache header")
@@ -165,11 +201,13 @@ def cache_index(b):
     out={}
     for i in range(ic):
         va,_,_,s,_=unpack_from("<QQQII",b,io+32*i)
+        stop=b.find(b"\0",s,min(len(b),s+1024))
+        if stop<=s or not b[s:stop].startswith(b"/"):continue
+        path=b[s:stop].decode("utf8","replace")
         for start,size,off,_,_ in maps:
             if start<=va<start+size:
-                out[string(b,s)]=off+va-start
+                out[path]=off+va-start
                 break
-        else: raise ValueError("unmapped cache image")
     return out
 
 
@@ -196,6 +234,6 @@ if __name__=="__main__":
     if buf.startswith(b"dyld_v1") and not args.image:
         result=cache_index(buf)
     else:
-        obj=Image(buf,cache_index(buf)[args.image] if args.image else 0)
+        obj=Image(buf,cache_index(buf)[args.image] if args.image else 0,cache=bool(args.image))
         result=compare(obj,args.root) if args.root else obj.summary()
     print(json.dumps(result,indent=2))

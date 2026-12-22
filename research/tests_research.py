@@ -248,6 +248,47 @@ class CryptoCorrectness(unittest.TestCase):
         self.assertEqual(int(meta["guest_ref_plain_checksum"]), 94003)
 
 
+class DmgPipelineCorrectness(unittest.TestCase):
+    """Stage 1.2h-1: SHA-1/HMAC vectors, encrcdsa round-trip, UDIF/HFSX
+    verification on a synthetic fixture. The real 8C148 image is only
+    asserted when the local IPSW extract and key exist; CI machines
+    without them still run every other gate."""
+
+    @classmethod
+    def setUpClass(cls):
+        import collect_dmg
+        cls.payload = collect_dmg.main()
+        cls.real = cls.payload.get("decrypt")
+
+    def test_selftest_meta_present(self):
+        self.assertIn("selftest", self.payload["selftest"])
+
+    def test_fixture_volume_sha1_verified(self):
+        fx = self.payload["fixture"]
+        self.assertEqual(fx["inspect"]["volume_sha1"], fx["fixture"]["volume_sha1"])
+        self.assertTrue(fx["inspect"]["alternate_vh_fields_match"])
+
+    def test_fixture_deterministic(self):
+        import dmg_fixture
+        fx = self.payload["fixture"]
+        facts = dmg_fixture.build_udif_fixture(Path(fx["fixture"]["file"]))
+        self.assertEqual(facts["volume_sha1"], fx["fixture"]["volume_sha1"])
+
+    def test_fixture_chunk_coverage(self):
+        fx = self.payload["fixture"]
+        self.assertEqual(fx["inspect"]["hfsx_partition"]["chunk_types"]
+                         ["0x80000005"], 2)
+
+    def test_real_image_when_available(self):
+        if self.real is None:
+            self.skipTest("local IPSW extract or key not present")
+        self.assertEqual(int(self.real["out_bytes"]), 301627252)
+        self.assertEqual(int(self.real["datasize"]), 301627252)
+        self.assertEqual(int(self.real["dataoffset"]), 122880)
+        self.assertEqual(int(self.real["blocksize"]), 4096)
+        self.assertEqual(int(self.real["keybits"]), 128)
+
+
 if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))

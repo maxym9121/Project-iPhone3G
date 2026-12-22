@@ -1,5 +1,41 @@
 # Stage 1.2g • ARMv6 Performance Research Toolkit
 
+## Подэтап 1.2h-1 — расшифровка оригинальной прошивки
+
+Инструменты расшифровки и разбора оригинального iPhone1,2_4.2.1_8C148
+(все — только ПК; образы и ключи остаются в gitignored `.local/`):
+
+- `dmg_decrypt.c` — расшифровка encrcdsa v2 (AES-128-CBC на проверенной
+  в 1.2g-9 AES + новый `sha1.c` с официальными векторами RFC 6234 и
+  RFC 2202; per-chunk IV = первые 16 байт HMAC-SHA1(hmac-ключ ‖
+  BE32(номер чанка)); selftest = векторы + синтетический round-trip).
+  Ключ вики — 72 hex: 16 байт AES + 20 байт HMAC (16+20=36 байт).
+- `dmg_inspect.py` — целостность расшифрованного UDIF: полный проход
+  2417 чанков (Adler-32 каждого zlib-потока покрывает весь том
+  681 500 672 байта), точное покрытие секторов, согласованность
+  первичного и альтернативного заголовков HFSX.
+- `hfsx_extract.py` — ходок HFS+/HFSX (каталог B-tree, extents
+  overflow, symlinks/хардлинки/устройства в манифест), счётчики
+  сверяются с volume header; SystemVersion обязан совпасть с 8C148.
+- `img3_decrypt.c` — IMG3-контейнеры рамдисков (AES-128-CBC payload).
+- `dmg_fixture.py` — синтетическая UDIF-фикстура (без Apple-данных)
+  для тестов: `collect_dmg.py --fixture` прогоняет весь конвейер
+  разбора на ней; `research/tests_research.py` — 26 тестов (5 новых).
+
+Открытие подэтапа: кеш restore-образа усечён (124 из 360 записей
+валидны; CF/Foundation/UIKit/CoreGraphics/libSystem.B отсутствуют в
+кеше и на диске) — детали и адреса функций в SYSTEM_IMAGES.md; отсюда
+источник для сравнительных исследований — статический libc в dyld.
+`native/image32.py` доработан под реальный кеш: висячие записи
+пропускаются (`cache_index`), усечённый linkedit ограничивается с
+флагом `truncated` (`Image(cache=True)`).
+
+Запуск: `python research/collect_dmg.py` (selftest + decrypt + verify +
+фикстура), затем `python research/dmg_inspect.py` и
+`python research/hfsx_extract.py`; отчёты в `out/research/`.
+
+
+
 Готовит воспроизводимую инфраструктуру исследования производительности iPhone 3G
 до получения физического устройства. Исследования запускаются на ПК (хост GCC,
 обычная libc) и явно помечаются как результат ПК, а не устройства — правило
