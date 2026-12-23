@@ -1,4 +1,5 @@
 #include "legacy.h"
+#define LZ4_STATIC_LINKING_ONLY
 #include "../research/vendor/lz4/lz4.h"
 #include "../research/stream_state.h"
 
@@ -175,21 +176,29 @@ static unsigned feed_setup(unsigned chunk, unsigned is_stream)
 /* Before-picture (1.2g-8): independent LZ4_compress_fast_extState per block
  * -- the state table is cleared before every block. Records the block sizes
  * for _stream_lz4_verify_at and the before/after metering. */
-unsigned _stream_lz4_blocks_at(unsigned chunk)
+static unsigned independent(unsigned chunk, int fast)
 {
     if (!feed_setup(chunk, 0)) return 0;
+    if (fast && !LZ4_initStream(stream_state, sizeof stream_state)) return 0;
     unsigned total = 0;
     for (unsigned b = 0; b < feed_blocks; b++) {
-        int cc = LZ4_compress_fast_extState(stream_state,
-                                            (const char *)in_buf + b * chunk,
-                                            (char *)feed_comp + (size_t)b * LZ4_COMPRESSBOUND(chunk),
-                                            (int)chunk, (int)LZ4_COMPRESSBOUND(chunk), 1);
+        const char *src = (const char *)in_buf + b * chunk;
+        int cap = (int)LZ4_COMPRESSBOUND(chunk);
+        char *dst = (char *)feed_comp + (size_t)b * cap;
+        int cc;
+        if (fast)
+            cc = LZ4_compress_fast_extState_fastReset(stream_state, src, dst, chunk, cap, 1);
+        else
+            cc = LZ4_compress_fast_extState(stream_state, src, dst, chunk, cap, 1);
         if (cc <= 0) return 0;
         feed_sizes[b] = (unsigned)cc;
         total += (unsigned)cc;
     }
     return total;
 }
+
+unsigned _stream_lz4_blocks_at(unsigned chunk) { return independent(chunk, 0); }
+unsigned _stream_lz4_fast(unsigned chunk) { return independent(chunk, 1); }
 
 unsigned _stream_lz4_verify_at(void)
 {
@@ -345,6 +354,8 @@ int diagnose(void)
         }
     }
     if (_stream_lz4_corrupt()) return 14;
+    for (unsigned f = 0; f < STREAM_FEEDS; f++)
+        if (!_stream_lz4_fast(stream_feeds[f]) || _stream_lz4_verify_at()) return 16;
     if (!_stream_peak_buffers()) return 15;
     return 0;
 }
