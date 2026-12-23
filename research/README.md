@@ -1,5 +1,27 @@
 # Stage 1.2g • ARMv6 Performance Research Toolkit
 
+## Подэтап 1.2j-2 — Extended Pixman ARMv6: все 18 ядер
+
+Перенесены оставшиеся 14 функций [pixman arm-simd](vendor/pixman/
+README.md) (MIT): over_n_8_8888, over_n_8888, over_reverse_n_8888,
+in_reverse_8888_8888, src_n_8888, src_n_0565, src_n_8, src_8888_8888,
+src_0565_0565, src_8_8, src_x888_8888, over_8888_n_8888,
+over_white_8888_8888_ca, over_n_8888_8888_ca(+helper) — итог 18/18
+(символы `_dsp_px_*`) + 4 `_nopl`-варианта + ca-диспетчер upstream.
+Конвертер [pixman_port/convert_pixman.py](pixman_port/convert_pixman.py)
+воспроизводится байт-в-байт (независимая проверка основного агента);
+[pixman_port/media_profile.py](pixman_port/media_profile.py) — новый
+гейт статических гистограмм против upstream-тел (закреплённый профиль
+1.2i-2 воспроизведён). Guard `native/tests_dsp.py::test_pixman_kernels`
+— 18 ядер, release+debug, page-edge, in-place, canary ±16 Б. Счётчики
+(хуки/пиксель, n=256 aligned, не циклы и не iPhone): over_n_8_8888
+20.2 (C 77.2), over_n_8888 10.1 (54.1), in_reverse 18.0 (39.1), src_n_8
+0.34 (3.1), over_8888_n_8888 21.4 (82.2), ca 39.0 (101); сравнение с
+нашими ядрами: src_0565_8888 8.82 против dsp_rgb565 A32 17.0 (1.9×).
+`_nopl` −1.3–3.1% хуков — выбор только физическим бенчмарком Stage 1.3.
+Отчёт out/exp/j2_dsp (закреплённый out/research/dsp.json не тронут);
+DSPTest diagnose 3.13M/9.17M против бюджета 20M.
+
 ## Подэтап 1.2i-2 — pixman arm-simd (ARMv6): композитинг
 
 Порт pixman arm-simd (MIT) под LLVM-IAS/Mach-O: [vendor/pixman/
