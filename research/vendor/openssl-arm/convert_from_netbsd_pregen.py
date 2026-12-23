@@ -1,14 +1,22 @@
-"""Stage 1.2i-3: regenerate the adapted Mach-O A32 files from the NetBSD
-pregenerated OpenSSL armv4 assembly. Run from the repository root:
+"""Stage 1.2i-3 / 1.2j-1: regenerate the adapted Mach-O A32 files from the
+NetBSD pregenerated OpenSSL armv4 assembly. Run from the repository root:
 
     python research/vendor/openssl-arm/convert_from_netbsd_pregen.py
 
 Sources (read-only inputs, never modified):
     .local/vendor_survey/netbsd-pregen/aes-armv4.S
     .local/vendor_survey/netbsd-pregen/chacha-armv4.S
+    .local/vendor_survey/netbsd-pregen/sha1-armv4-large.S
+    .local/vendor_survey/netbsd-pregen/sha256-armv4.S
+    .local/vendor_survey/netbsd-pregen/poly1305-armv4.S
+    .local/vendor_survey/netbsd-pregen/ghash-armv4.S
 Outputs (checked in, regenerated wholesale by this script):
     research/vendor/openssl-arm/ossl_aes_armv4.S
     research/vendor/openssl-arm/ossl_chacha_armv4.S
+    research/vendor/openssl-arm/ossl_sha1_armv4.S
+    research/vendor/openssl-arm/ossl_sha256_armv4.S
+    research/vendor/openssl-arm/ossl_poly1305_armv4.S
+    research/vendor/openssl-arm/ossl_ghash_armv4.S
 
 Transformations (everything else is kept verbatim, including GNU @
 comments, which the pinned LLVM 15 IAS accepts for the ARM target, and
@@ -190,6 +198,148 @@ _crypto_ossl_chacha20_ctr32_asm:
     return text + stubs.splitlines()
 
 
+def convert_sha1(src):
+    text = lines(src)
+    # Upstream combines label and word on one line (".LK_00_19:.word ...");
+    # split them so the data region can wrap the word itself.
+    out = []
+    for ln in text:
+        if ln.startswith(".LK_") and ":.word" in ln:
+            label, word = ln.split(":.", 1)
+            out.append(label + ":")
+            out.append("\t." + word)
+        else:
+            out.append(ln)
+    text = out
+    # The four round-constant words each carry their own label, hence their
+    # own atom; ld64 rejects a .data_region spanning atoms, so every word is
+    # wrapped individually (end marker = the next .LK label line).
+    text = wrap_region(text, ".LK_00_19:", ".LK_20_39:")
+    text = wrap_region(text, ".LK_20_39:", ".LK_40_59:")
+    text = wrap_region(text, ".LK_40_59:", ".LK_60_79:")
+    text = wrap_region(text, ".LK_60_79:", "#if __ARM_MAX_ARCH__>=7")
+    # Trailing CRYPTOGAMS signature ("SHA1 block transform for ARMv4/NEON/
+    # ARMv8, CRYPTOGAMS by <appro@openssl.org>"): 76 bytes already, still
+    # realigned and region-wrapped like every __text pool.
+    text = wrap_signature(text, ".byte\t83,72,65,49")
+    text = drop(text, (".type\t", ".size\t",
+                       ".globl\tsha1_block_data_order"))
+    stubs = """
+@ Project entry point: thin branch stub to the file-local OpenSSL label
+@ (sha1_block_data_order(SHA_CTX *c, const void *in, size_t num); the
+@ block function touches only the five state words at [c]).
+	.globl	_crypto_ossl_sha1_block_asm
+_crypto_ossl_sha1_block_asm:
+	b	sha1_block_data_order
+"""
+    return text + stubs.splitlines()
+
+
+def convert_sha256(src):
+    text = lines(src)
+    # K256 (64 constant words) plus the unlabeled terminator word after it
+    # form one atom (the armcap label between them is compiled out on the
+    # armv6 target); one region covers the whole table. The end marker is
+    # the armcap #if right after the terminator (a ".word\t0" prefix would
+    # also match the first table line "0x428a2f98").
+    text = wrap_region(text, "K256:", "#if __ARM_MAX_ARCH__>=7 && !defined(__KERNEL__)")
+    # Trailing CRYPTOGAMS signature ("SHA256 block transform for ARMv4/
+    # NEON/ARMv8, CRYPTOGAMS by <appro@openssl.org>"): 81 bytes -> padded
+    # to 84.
+    text = wrap_signature(text, ".byte\t83,72,65,50,53,54")
+    text = drop(text, (".type\t", ".size\t",
+                       ".globl\tsha256_block_data_order",
+                       ".globl\tsha256_block_data_order_neon"))
+    stubs = """
+@ Project entry point: thin branch stub to the file-local OpenSSL label
+@ (sha256_block_data_order(SHA256_CTX *c, const void *in, size_t num);
+@ the block function touches only the eight state words at [c]).
+	.globl	_crypto_ossl_sha256_block_asm
+_crypto_ossl_sha256_block_asm:
+	b	sha256_block_data_order
+"""
+    return text + stubs.splitlines()
+
+
+def convert_poly1305(src):
+    text = lines(src)
+    # On the armv6 target nothing data-shaped survives inside the functions:
+    # the .Lzeros/.LOPENSSL_armcap pools at the tail sit behind
+    # #if __ARM_MAX_ARCH__>=7 and are compiled out, and the init/blocks/emit
+    # bodies use no literal pools in the base-2^26 path. Only the trailing
+    # CRYPTOGAMS signature ("Poly1305 for ARMv4/NEON, CRYPTOGAMS by
+    # <appro@openssl.org>": 59 bytes -> padded to 60) needs the region.
+    text = wrap_signature(text, ".byte\t80,111,108,121")
+    text = drop(text, (".type\t", ".size\t",
+                       ".globl\tpoly1305_init",
+                       ".globl\tpoly1305_blocks",
+                       ".globl\tpoly1305_emit"))
+    stubs = """
+@ Project entry points: thin branch stubs to the file-local OpenSSL labels
+@ (poly1305_init(ctx, key, funcs), poly1305_blocks(ctx, inp, len, pad),
+@ poly1305_emit(ctx, mac, nonce); funcs is unused on the armv6 target).
+@ This file intentionally uses r9: r9 is variable under the Apple ARMv6
+@ ABI, so the callee may own it (documented in the vendor README).
+	.globl	_crypto_ossl_poly1305_init_asm
+_crypto_ossl_poly1305_init_asm:
+	b	poly1305_init
+	.globl	_crypto_ossl_poly1305_blocks_asm
+_crypto_ossl_poly1305_blocks_asm:
+	b	poly1305_blocks
+	.globl	_crypto_ossl_poly1305_emit_asm
+_crypto_ossl_poly1305_emit_asm:
+	b	poly1305_emit
+"""
+    return text + stubs.splitlines()
+
+
+def convert_ghash(src):
+    text = lines(src)
+    # The rem_4bit halfword table is public data (no key dependency); it
+    # shares the .text atom space of rem_4bit_get (which addresses it with
+    # a fixed PC-relative offset that must not move), so the region wraps
+    # exactly the table bytes.
+    text = wrap_region(text, "rem_4bit:", ".size\trem_4bit")
+    # Trailing CRYPTOGAMS signature ("GHASH for ARMv4/NEON, CRYPTOGAMS by
+    # <appro@openssl.org>": 53 bytes -> padded to 56).
+    text = wrap_signature(text, ".byte\t71,72,65,83,72")
+    text = drop(text, (".type\t", ".size\t",
+                       ".globl\tgcm_ghash_4bit",
+                       ".globl\tgcm_gmult_4bit"))
+    stubs = """
+@ Project entry points: thin branch stubs to the file-local OpenSSL labels
+@ (gcm_gmult_4bit(Xi, Htable), gcm_ghash_4bit(Xi, Htable, inp, len); the
+@ underlying rem_4bit addressing stays PC-relative and layout-exact).
+	.globl	_crypto_ossl_gmult_asm
+_crypto_ossl_gmult_asm:
+	b	gcm_gmult_4bit
+	.globl	_crypto_ossl_ghash_asm
+_crypto_ossl_ghash_asm:
+	b	gcm_ghash_4bit
+"""
+    return text + stubs.splitlines()
+
+
+def wrap_signature(text, start_marker):
+    """Wrap the trailing CRYPTOGAMS signature .byte line into a jt32 data
+    region, realigned to 4 and zero-padded to a 4-byte multiple (the C
+    string ends at the first NUL either way). Same recipe as the AES
+    signature handling."""
+    for i, ln in enumerate(text):
+        if ln.startswith(start_marker):
+            n = len(ln.split("\t", 1)[1].replace(" ", "").split(","))
+            pad = (-n) % 4
+            block = ["\t.align\t2", "\t.data_region\tjt32", ln]
+            while pad:
+                take = min(pad, 8)
+                block.append("\t.byte\t" + ",".join(["0"] * take))
+                pad -= take
+            block.append("\t.end_data_region")
+            text[i:i + 1] = block
+            return text
+    raise AssertionError("signature .byte line not found: " + start_marker)
+
+
 def main():
     root = Path(".local/vendor_survey/netbsd-pregen")
     dest = Path("research/vendor/openssl-arm")
@@ -200,6 +350,18 @@ def main():
         ("chacha-armv4.S", "ossl_chacha_armv4.S", convert_chacha,
          "chacha-armv4.S", "crypto/chacha/asm/chacha-armv4.pl",
          "c81c3f85f2919e52f70803fecaca8d600cfc081c9a2c719fe5616cdd65e471c1"),
+        ("sha1-armv4-large.S", "ossl_sha1_armv4.S", convert_sha1,
+         "sha1-armv4-large.S", "crypto/sha/asm/sha1-armv4-large.pl",
+         "2498a27447b55278025d8997641de512634241bcb65c32969e1bb8cd1ee251b1"),
+        ("sha256-armv4.S", "ossl_sha256_armv4.S", convert_sha256,
+         "sha256-armv4.S", "crypto/sha/asm/sha256-armv4.pl",
+         "3330239c8617cef0bd7a98b2b77706b7c34757b759b54fe6463fac464fb41fc8"),
+        ("poly1305-armv4.S", "ossl_poly1305_armv4.S", convert_poly1305,
+         "poly1305-armv4.S", "crypto/poly1305/asm/poly1305-armv4.pl",
+         "cd4071fcfbb3afa91ab858e89b0849233a760961ab75d19a7016bf5895bfe234"),
+        ("ghash-armv4.S", "ossl_ghash_armv4.S", convert_ghash,
+         "ghash-armv4.S", "crypto/modes/asm/ghash-armv4.pl",
+         "c00aab25059aa9e785fddbc4d7ceef715149225c708b950874336838c3d6f169"),
     )
     for src_name, out_name, fn, orig, pl, sha in jobs:
         body = fn(root / src_name)

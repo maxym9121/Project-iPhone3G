@@ -1,4 +1,4 @@
-# pixman ARMv6 (вендоринг Stage 1.2i-2)
+# pixman ARMv6 (вендоринг Stage 1.2i-2 + 1.2j-2)
 
 ## Происхождение
 
@@ -69,18 +69,49 @@ upstream (замена не потребовалась):
 | `add_8_8` | a8 → a8 | `_dsp_px_add_8_8` | dst = sat8(dst+src), read-modify-write (профиль `dsp_sat8`) |
 | `over_8888_8888` | a8r8g8b8 → a8r8g8b8 | `_dsp_px_over_8888_8888` | premultiplied OVER: dst = sat8(src + mul255(dst, 255−a_src)), нулевой src — пропуск |
 
+Заход 2 (Stage 1.2j-2) — остальные 14 из 18; семантика каждого
+C-референса сверена построчно с upstream (`pixman-combine32.c`,
+`pixman-fast-path.c` релиза 0.40.0):
+
+| функция | формат | символ | смысл |
+|---|---|---|---|
+| `src_8888_8888` | 8888 → 8888 | `_dsp_px_src_8888_8888` | копия (blt) |
+| `src_0565_0565` | 0565 → 0565 | `_dsp_px_src_0565_0565` | копия |
+| `src_8_8` | a8 → a8 | `_dsp_px_src_8_8` | копия |
+| `src_n_8888/0565/8` | solid → 8888/0565/a8 | `_dsp_px_src_n_*` | заливки (5-й аргумент — значение цвета) |
+| `src_x888_8888` | x888 → 8888 | `_dsp_px_src_x888_8888` | копия с A=0xFF |
+| `over_8888_n_8888` | 8888 × solid-mask → 8888 | `_dsp_px_over_8888_n_8888` | OVER с маской-цветом: se=mul(src,m), dst=sat8(se+mul(dst,255−mul(a_src,m))) |
+| `over_n_8_8888` | solid × a8-mask → 8888 | `_dsp_px_over_n_8_8888` | solid через 8-битную маску (повсюду в UI) |
+| `over_reverse_n_8888` | solid OVER_REVERSE → 8888 | `_dsp_px_over_reverse_n_8888` | dst = sat8(dst + mul(src, 255−a_dst)) |
+| `over_white_8888_8888_ca` | white × ca-mask → 8888 | `_dsp_px_over_white_8888_8888_ca` | per-lane sat8(mask+mul(dst,255−mask)) |
+| `over_n_8888_8888_ca` | solid × ca-mask → 8888 | `_dsp_px_over_n_8888_8888_ca` (+`_helper`) | full ca-blend; вход — 12-байтный диспетчер: color==−1 → хвостовой переход в over_white |
+| `in_reverse_8888_8888` | 8888 IN_REVERSE → 8888 | `_dsp_px_in_reverse_8888_8888` | dst = mul(dst, a_src), читаются только альфа-байты src |
+| `over_n_8888` | solid OVER → 8888 | `_dsp_px_over_n_8888` | dst = sat8(src + mul(dst, 255−a_src)) |
+
+Плюс 4 копии `*_nopl` (over_8888_8888, over_n_8_8888,
+over_reverse_n_8888, over_n_8888) с prefetch_distance=0
+(PREFETCH_TYPE_NONE) — варианты без pld для физического бенчмарка
+Stage 1.3; Unicorn не моделирует кеш ARM1176, поэтому выбор варианта
+по числу хуков сознательно не делается.
+
 Файлы проекта:
 
 - `research/dspvfp_px.s` — портированный asm (сгенерирован, не править
-  руками; 4 функции + весь скелет префетча);
+  руками; все 18 функций + 4 `_nopl` + весь скелет префетча);
 - `research/dspvfp_px.c/.h` — проект-собственные C-референсы с точной
   семантикой pixman (формулы round-to-nearest через 257/256 uxtab16,
-  sat8-насыщение, пропуск нулевого src);
+  sat8-насыщение, правила нулевых пикселей; для захода 2 — ветвно-свободные
+  формулы там, где upstream-шорткаты являются точными тождествами
+  mul_round(x,255)=x, mul_round(x,0)=0, что доказано и проверено guard'ами);
 - `research/pixman_port/convert_pixman.py` — конвертер (воспроизводит
-  .s из `.local/vendor_survey/pixman/`);
+  .s из `.local/vendor_survey/pixman/`; повторный прогон байт-в-байт);
+- `research/pixman_port/media_profile.py` — статическая перепись
+  media-инструкций собранных ядер против тел upstream-макросов с гейтом
+  (включение множеств + закреплённый профиль over_8888_8888 из 1.2i-2);
 - проверки: `diagnostics/DSPTest.c` (C↔A32 в госте, diagnose()==0),
   `native/tests_dsp.py` (`test_pixman_kernels`, guard-матрица +
-  `--report`).
+  `--report` с параметром `--report-dir`; дефолт — прежний
+  `out/research`).
 
 ## Список адаптаций (всё, чем порт отличается от оригинала)
 
@@ -101,53 +132,75 @@ upstream (замена не потребовалась):
 4. Имена .irp-итераторов сделаны явными (`\SAVED_REG`): LLVM не
    подставляет их голыми токенами даже под `.altmacro`.
 5. `pixldst`/`pixld`/`pixst`/`pixst_baseupdated` несут целые мнемоники
-   в параметрах (op/opm) вместо GNU-склейки букв `op&m&cond&ia`;
-   полубайтные/байтные ветки asserts `cond==""` — все достижимые пути
-   четырёх функций идут под FLAG_BRANCH_OVER, который выпускает
-   условный код безусловно за ветвлениями; форма `stm&cond&db`
-   выпущена как `stmdb` (cond всегда пуст на достижимых путях).
-6. Комбинированные GNU-мнемоники разобраны: `adceqs`→`adcseq`
-   (прецедент — порт arm-mem).
+   в параметрах (op/opm) вместо GNU-склейки букв `op&m&cond&ia`.
+   Заход 2: условные формы выпущены по-настоящему — `ldmia{cond}`/
+   `stmia{cond}` (современная форма LLVM; GNU-склейка `ldm{cond}ia`
+   вроде `ldmnedb` отвергается — разобрана в `ldmdbne`) и
+   `ldrb{cond}`/`strh{cond}`/`strb{cond}` — их требуют blit-функции
+   (`FLAG_COND_EXEC` у src_8888_8888/src_0565_0565/src_8_8) и
+   narrow-пути 0565/8-байтных dst. Asserts `cond==""` остались только
+   на `stmdb`-путях `pixst_baseupdated`: каждое FLAG_DST_READWRITE
+   ядро upstream идёт под FLAG_BRANCH_OVER, где условный код выпускается
+   безусловно за ветвлениями.
+6. Комбинированные GNU-мнемоники разобраны: `adceqs`→`adcseq`,
+   `ldmnedb`→`ldmdbne` (прецедент — порт arm-mem).
 7. Счётчик смещения в цикле over_8888_8888 передаётся как
    `%(PROCESS_OFF)` — принудительное GNU %eval: наш LLVM вычисляет
    `%expr` только в позициях аргументов, `.if`/`ldr` получают уже
    вычисленный литерал.
 8. Литеральные пулы (`ldr =imm`, `.ltorg`) сохранены как в upstream —
    наш IAS их поддерживает и помечает data-in-code (это видно
-   native/isa.py при аудите).
+   native/isa.py при аудите); `.ltorg` внутри `over_n_8_8888_newline`
+   работает так же.
 9. Символы переименованы: `pixman_composite_<op>_asm_armv6` →
-   `_dsp_px_<op>`.
+   `_dsp_px_<op>`; тело over_n_8888_8888_ca генерируется как
+   `_dsp_px_over_n_8888_8888_ca_helper`, а 12-байтный диспетчер
+   upstream (`ldr ip,[sp]; cmp ip,#-1; beq over_white`) воспроизведён
+   над ним дословно с символа `_dsp_px_over_n_8888_8888_ca`.
+10. Вызовы `generate_composite_function` нормализованы (аргументы через
+    запятые, комментарии сняты) — у upstream для src_n_*/over-группы
+    запятые пропущены; наборы макросов каждой функции заданы явными
+    списками (префиксный фильтр захода 1 не различает
+    `over_n_8888`/`over_n_8888_8888_ca`).
+11. 4 копии `*_nopl` — те же макросы, prefetch_distance=0.
 
 ## Что перенесено и что нет
 
-- Перенесено: 4 функции захода 1 (см. таблицу) + полный скелет
-  `generate_composite_function` (leading/middle/trailing префетч,
-  narrow/medium/wide пути, spill line-vars, `.word`-трюк stmdb/ldmia
-  для line-saved regs — сохранён как в upstream).
-- Не перенесено (заходы далее): остальные 14 из 18 функций
-  (`src_8888_8888`, `src_0565_0565`, `src_8_8`, `src_n_*`, `fill_*`,
-  `over_8888_n_8888`, `over_n_8_8888`, `over_reverse_n_8888`,
-  `over_white_8888_8888_ca`, `over_n_8888_8888_ca(+helper)`,
-  `in_reverse_8888_8888`, `over_n_8888`), `pixman-arm-simd-asm-scaled.S`
-  (scaled nearest), C-файлы fast-path таблиц (`pixman-arm-simd.c`,
-  `pixman-arm.c`), `pixman-arm-common.h` (обёртки pixman API).
+- Перенесено: все 18 функций (4 захода 1 + 14 захода 2, см. таблицы)
+  + полный скелет `generate_composite_function` (leading/middle/trailing
+  префетч, narrow/medium/wide пути, spill line-vars, `.word`-трюк
+  stmdb/ldmia для line-saved regs — сохранён как в upstream).
+- Не перенесено: `pixman-arm-simd-asm-scaled.S` (scaled nearest),
+  C-файлы fast-path таблиц (`pixman-arm-simd.c`, `pixman-arm.c`),
+  `pixman-arm-common.h` (обёртки pixman API) — C-таблицы не нужны:
+  вызовы ядер идут напрямую по контракту скелета.
 
 ## Выясненные предусловия upstream (не баги порта)
 
 - Вызов с width == 0 не поддержан самим upstream-скелетом: в narrow
-  пути `preload_line` для случая src_bpp > dst_w_bpp (только
-  `src_x888_0565` из наших четырёх) зацикливается. pixman никогда не
-  вызывает fast path с пустой строкой; проверяющие оболочки
-  (`diagnostics/DSPTest.c`, `native/tests_dsp.py`) пропускают w==0
-  только для этого ядра.
+  пути `preload_line` для случая src_bpp > dst_w_bpp зацикливается.
+  Проверка по всем 18: условию src_bpp > dst_w_bpp удовлетворяет
+  ТОЛЬКО `src_x888_0565` (32→16); у остальных либо src_bpp ≤ dst_w_bpp
+  (ветка «1–2 кэш-линии» завершается), либо канал пуст (src_bpp=0 у
+  solid-ядер, mask_bpp=0). Для fill-ядер (src_n_*, prefetch_distance=0)
+  префетча нет вовсе. pixman никогда не вызывает fast path с пустой
+  строкой; проверяющие оболочки (`diagnostics/DSPTest.c`,
+  `native/tests_dsp.py`) пропускают w==0 только для `src_x888_0565`,
+  всем остальным — включая `over_n_8888_8888_ca` (mask 32 = dst 32) и
+  `in_reverse_8888_8888` — подают w==0 в guard-матрице.
 - Загрузки/сохранения dst в 32-битных форматах опираются на
   ARMv6-разрешённые невыровненные word-доступы (как и upstream);
   src 0565 в невыровненных путях читается `ldrh` (ARMv6 поддерживает
-  невыровненный halfword).
+  невыровненный halfword); маска a8 — `ldrb` (см. `over_n_8_8888`).
+- `over_n_8888_8888_ca` читает 5-й аргумент ([sp]) ещё до пролога
+  скелета — это значение solid-цвета по контракту pixman; высота стека
+  (ARGS_STACK_OFFSET 36 + пуш констант 16 + резерв WK0 4 + spill) —
+  upstream-арифметика, сохранена как есть.
 
 ## Метрология
 
 Счётчики — кодовые хуки Unicorn ARM1176 (`native/tests_dsp.py
---report` → `out/research/dsp.json`), НЕ такты и НЕ измерения на
-устройстве; ПК-числа — отдельная категория. Upstream-заявления о
-Mpix/s — из коммит-сообщений авторов (RPi1), не воспроизводились нами.
+--report`; с 1.2j-2 путь отчёта задаётся `--report-dir`, дефолт —
+`out/research/dsp.json`), НЕ такты и НЕ измерения на устройстве;
+ПК-числа — отдельная категория. Upstream-заявления о Mpix/s — из
+коммит-сообщений авторов (RPi1), не воспроизводились нами.

@@ -29,3 +29,32 @@ int mem_compare_c(const char *a, const char *b)
     while (*s && *s == *t) { ++s; ++t; }
     return *s - *t;
 }
+
+/* Stage 1.2j-4: C references for the bounded string operations. */
+mem_size mem_strncmp_c(const char *a, const char *b, mem_size n)
+{
+    const unsigned char *s = (const unsigned char *)a;
+    const unsigned char *t = (const unsigned char *)b;
+    while (n && *s == *t) {
+        if (!*s) return 0;
+        ++s; ++t; --n;
+    }
+    return n ? *s - *t : 0;
+}
+
+int mem_memcmp_c(const void *a, const void *b, mem_size n)
+{
+    const unsigned char *s = a;
+    const unsigned char *t = b;
+    for (; n && *s == *t; ++s, ++t, --n) {}
+    return n ? (*s < *t ? -1 : 1) : 0;
+}
+
+const void *mem_memchr_c(const void *p, int c, mem_size n)
+{
+    const unsigned char *s = p;
+    unsigned char v = (unsigned char)c;
+    for (; n; ++s, --n)
+        if (*s == v) return s;
+    return 0;
+}

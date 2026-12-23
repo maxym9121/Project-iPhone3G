@@ -1,0 +1,21 @@
+{
+  "MemoryStringTest": {
+    "kind": "console",
+    "sources": [
+      "../diagnostics/runner.c",
+      "../diagnostics/MemoryStringTest.c",
+      "memstr.c",
+      "divstd.c",
+      "memstr_a32.s",
+      "memarm.s",
+      "memhyb.s",
+      "memopt_str.s",
+      "memopt_mem.s",
+      "memopt_div.s",
+      "memopt_vfp.s"
+    ],
+    "libs": [],
+    "defines": ["MEMOPT_SOURCES"],
+    "no_builtin_sources": ["divstd.c"]
+  }
+}
