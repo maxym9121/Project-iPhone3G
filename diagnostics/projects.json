@@ -262,5 +262,60 @@
       "Foundation",
       "OpenGLES"
     ]
+  },
+  "JpegTest": {
+    "kind": "console",
+    "sources": [
+      "runner.c",
+      "JpegTest.c",
+      "../research/vendor/jpeg/jaricom.c",
+      "../research/vendor/jpeg/jutils.c",
+      "../research/vendor/jpeg/jidctflt.c",
+      "../research/vendor/jpeg/jidctfst.c",
+      "../research/vendor/jpeg/jidctint.c",
+      "../research/jpeg_gen/jcomapi.s",
+      "../research/jpeg_gen/jerror.s",
+      "../research/jpeg_gen/jmemmgr.s",
+      "../research/jpeg_gen/jdapimin.s",
+      "../research/jpeg_gen/jdapistd.s",
+      "../research/jpeg_gen/jdarith.s",
+      "../research/jpeg_gen/jdcoefct.s",
+      "../research/jpeg_gen/jddctmgr.s",
+      "../research/jpeg_gen/jdhuff.s",
+      "../research/jpeg_gen/jdinput.s",
+      "../research/jpeg_gen/jdmainct.s",
+      "../research/jpeg_gen/jdmarker.s",
+      "../research/jpeg_gen/jdmaster.s",
+      "../research/jpeg_gen/jdmerge.s",
+      "../research/jpeg_gen/jdpostct.s",
+      "../research/jpeg_gen/jdsample.s",
+      "../research/jpeg_gen/jquant1.s",
+      "../research/jpeg_gen/jquant2.s",
+      "../research/jpeg_gen/jpeg_mempool.s",
+      "../research/jpeg_gen/jpeg_colorout.s",
+      "../research/jpeg_gen/jpeg_srcmem.s",
+      "../research/jpeg_decode.c",
+      "../research/jpeg_fs_stdio.c",
+      "../research/jpeg_sjlj.s",
+      "../research/memstd.c",
+      "../research/divstd.c",
+      "../research/jpeg_softfloat.s",
+      "../research/jpeg565.s"
+    ],
+    "libs": [],
+    "defines": [
+      "JPEG_FREESTANDING=1",
+      "JPEG_POOL_BYTES=262144"
+    ],
+    "include_dirs": [
+      "../research/jpeg_fscompat",
+      "../research",
+      "../research/vendor/jpeg"
+    ],
+    "no_builtin_sources": [
+      "../research/memstd.c",
+      "../research/divstd.c"
+    ],
+    "copyright": "../research/vendor/jpeg/LICENSE"
   }
 }

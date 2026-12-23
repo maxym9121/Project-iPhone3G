@@ -18,7 +18,7 @@ def validate(name,data):
     if name in RELEASE:
         if hashlib.sha256(data).hexdigest()!=RELEASE[name]: raise ValueError("unreviewed release")
         return
-    if name not in (".gitignore",".gitattributes","release/SHA256SUMS","research/vendor/tlsf/LICENSE","research/vendor/lz4/LICENSE","research/vendor/openssl-arm/LICENSE") and Path(name).suffix.lower() not in EXT:
+    if name not in (".gitignore",".gitattributes","release/SHA256SUMS","research/vendor/jpeg/IJG-README","research/vendor/jpeg/jconfig.cfg","research/vendor/jpeg/LICENSE","research/vendor/tlsf/LICENSE","research/vendor/lz4/LICENSE","research/vendor/openssl-arm/LICENSE") and Path(name).suffix.lower() not in EXT:
         raise ValueError("unexpected file type")
     if re.search(r"(?i)(\.sdk/|\.framework/|(^|/)(\.local|out|\.env|private|firmware|rootfs|dyld_shared_cache[^/]*)($|[./]))",name):
         raise ValueError("private path")
