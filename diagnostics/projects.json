@@ -124,15 +124,33 @@
       "../research/cryptoasm.c",
       "../research/vendor/openssl-arm/ossl_aes_armv4.S",
       "../research/vendor/openssl-arm/ossl_chacha_armv4.S",
+      "../research/sha1.c",
+      "../research/cryptoarm_sha256.c",
+      "../research/cryptoarm_poly1305.c",
+      "../research/cryptoarm_ghash.c",
+      "../research/cryptoarm_ctr.c",
+      "../research/cryptoarm_gcm.c",
+      "../research/vendor/openssl-arm/ossl_sha1_armv4.S",
+      "../research/vendor/openssl-arm/ossl_sha256_armv4.S",
+      "../research/vendor/openssl-arm/ossl_poly1305_armv4.S",
+      "../research/vendor/openssl-arm/ossl_ghash_armv4.S",
       "../research/memstd.c",
-      "../research/divstd.c"
+      "../research/divstd.c",
+      "../research/vendor/openssl-arm/ossl_mont_armv4.S"
     ],
     "libs": [],
     "no_builtin_sources": [
       "../research/cryptoasm.c",
       "../research/memstd.c",
-      "../research/divstd.c"
-    ]
+      "../research/divstd.c",
+      "../research/cryptoarm_sha256.c",
+      "../research/cryptoarm_poly1305.c",
+      "../research/cryptoarm_ghash.c",
+      "../research/cryptoarm_ctr.c",
+      "../research/cryptoarm_gcm.c",
+      "../research/sha1.c"
+    ],
+    "copyright": "../research/vendor/openssl-arm/LICENSE"
   },
   "AllocatorTest": {
     "kind": "console",
