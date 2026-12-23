@@ -45,9 +45,21 @@
       "../research/memstr.c",
       "../research/memstr_a32.s",
       "../research/memarm.s",
-      "../research/memhyb.s"
+      "../research/memhyb.s",
+      "../research/divstd.c",
+      "../research/memopt_str.s",
+      "../research/memopt_mem.s",
+      "../research/memopt_div.s",
+      "../research/memopt_vfp.s"
     ],
-    "libs": []
+    "libs": [],
+    "defines": [
+      "MEMOPT_SOURCES"
+    ],
+    "no_builtin_sources": [
+      "diagnostics/../research/divstd.c"
+    ],
+    "copyright": "../research/vendor/arm-mem/NOTICES.txt"
   },
   "DSPTest": {
     "kind": "console",

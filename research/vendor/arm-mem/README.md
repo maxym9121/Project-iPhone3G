@@ -8,6 +8,7 @@
 - Использованные файлы (нетронутые оригиналы зеркалируются в
   gitignored `.local/vendor_survey/rpi/arm-mem/`):
   - `memcpymove-v6l.S` — SHA-256 `2e6ad1d9948fa19e…`;
+  - `memcmp-v6l.S` (Stage 1.2j-4, [PROGRESS.md](PROGRESS.md)) — SHA-256 `413a87bf9f30122e59f9a5122cfb8ab0824d4745ee25d14879bea86912a1cd0e`
   - `memset-v6l.S` — SHA-256 `251f2fa5bbca46c9…`;
   - `arm-mem.h` — SHA-256 `4e2dbc61b800189c…`
   (полные хеши — `.local/vendor_survey/_analysis/all_hashes.txt`).
@@ -17,27 +18,35 @@
   у iPhone 3G); memmove получается из того же тела выбором направления;
   параметризованная дистанция предвыборки.
 
-## Лицензия (BSD-2-Clause)
+## Лицензия (BSD-3-Clause)
 
-> Copyright (c) 2013, Raspberry Pi Foundation
-> Copyright (c) 2013, RISC OS Open Ltd
-> All rights reserved.
->
-> Redistribution and use in source and binary forms, with or without
-> modification, are permitted provided that the following conditions are met:
-> \* Redistributions of source code must retain the above copyright
-> notice, this list of conditions and the following disclaimer.
-> \* Redistributions in binary form must reproduce the above copyright
-> notice, this list of conditions and the following disclaimer in the
-> documentation and/or other materials provided with the distribution.
-> \* Neither the name of the copyright holder nor the names of its
-> contributors may be used to endorse or promote products derived from
-> this software without specific prior written permission.
->
-> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-> "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-> LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-> A PARTICULAR PURPOSE ARE DISCLAIMED. …
+~~~text
+Copyright (c) 2013, Raspberry Pi Foundation
+Copyright (c) 2013, RISC OS Open Ltd
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the copyright holder nor the
+      names of its contributors may be used to endorse or promote products
+      derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~
 
 Файла LICENSE в репозитории upstream нет; текст из шапок файлов.
 

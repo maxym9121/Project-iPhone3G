@@ -41,7 +41,7 @@ int __divsi3(int a, int b)
 
 unsigned __umodsi3(unsigned a, unsigned b) { return a - __udivsi3(a, b) * b; }
 
-int __modsi3(int a, int b) { return a - __divsi3(a, b) * b; }
+int __modsi3(int a, int b) { return (int)((unsigned)a - (unsigned)__divsi3(a, b) * (unsigned)b); }
 
 unsigned __udivmodsi4(unsigned num, unsigned den, unsigned *rem)
 {
@@ -53,6 +53,6 @@ unsigned __udivmodsi4(unsigned num, unsigned den, unsigned *rem)
 int __divmodsi4(int a, int b, int *rem)
 {
     int quot = __divsi3(a, b);
-    if (rem) *rem = a - quot * b;
+    if (rem) *rem = (int)((unsigned)a - (unsigned)quot * (unsigned)b);
     return quot;
 }

@@ -1,6 +1,6 @@
 /* arm-mem v6l memcpy/memmove/memset ported to the project Mach-O pipeline.
 
-Provenance (BSD-2-Clause, see research/vendor/arm-mem/README.md):
+Provenance (BSD-3-Clause, see research/vendor/arm-mem/README.md):
   upstream: https://github.com/bavison/arm-mem by Ben Avison
             (RISC OS Open Ltd / Raspberry Pi Foundation, 2013)
   files: memcpymove-v6l.S, memset-v6l.S, arm-mem.h
@@ -512,9 +512,9 @@ FD3     .req    r14
         OFF     .req    lr
 
         .cfi_startproc
-        
+
         push    {D, DAT1, DAT2, lr}
-        
+
         .cfi_def_cfa_offset 16
         .cfi_rel_offset D, 0
         .cfi_undefined  S
@@ -524,7 +524,7 @@ FD3     .req    r14
         .cfi_rel_offset DAT2, 8
         .cfi_undefined  LAST
         .cfi_rel_offset lr, 12
-        
+
  .if \backwards
         add     D, D, N
         add     S, S, N
@@ -539,7 +539,7 @@ FD3     .req    r14
 
         /* Long case */
         push    {DAT3, DAT4, DAT5, DAT6, DAT7}
-        
+
         .cfi_def_cfa_offset 36
         .cfi_rel_offset D, 20
         .cfi_rel_offset DAT1, 24
@@ -550,7 +550,7 @@ FD3     .req    r14
         .cfi_rel_offset DAT6, 12
         .cfi_rel_offset DAT7, 16
         .cfi_rel_offset lr, 32
-        
+
         /* Adjust N so that the decrement instruction can also test for
          * inner loop termination. We want it to stop when there are
          * (prefetch_distance+1) complete blocks to go. */
@@ -599,7 +599,7 @@ FD3     .req    r14
         .cfi_same_value DAT6
         .cfi_same_value DAT7
         .cfi_rel_offset lr, 12
-        
+
 160:    /* Medium case */
         preload_all  \backwards, 0, 0, S, 5, N, DAT2, OFF
         sub     N, N, #16     /* simplifies inner loop termination */
@@ -617,7 +617,7 @@ FD3     .req    r14
         bne     140f
         memcpy_medium_inner_loop  \backwards, 0
 140:    memcpy_medium_inner_loop  \backwards, 1
-        
+
 170:    /* Short case, less than 31 bytes, so no guarantee of at least one 16-byte block */
         teq     N, #0
         beq     199f
@@ -640,9 +640,9 @@ FD3     .req    r14
         bne     140f
         memcpy_short_inner_loop  \backwards, 0
 140:    memcpy_short_inner_loop  \backwards, 1
-        
+
         .cfi_endproc
-        
+
 .endm
 
 
