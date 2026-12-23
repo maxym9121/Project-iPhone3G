@@ -1,4 +1,5 @@
 """Counters for audited A32 on ARM1176; no cycle or cache model."""
+import os
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
 from unicorn.arm_const import (UC_ARM_REG_CPSR, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0,
     UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6,
@@ -30,6 +31,11 @@ class Meter:
         self.literals = [(va + pos - off, va + pos - off + length)
                          for pos, length, _ in self.img.literals
                          for va, off, size, _ in self.img.segs if off <= pos and pos + length <= off + size]
+        self.fast = None
+        if os.getenv("FAST_METER") == "1":
+            from fast_meter import State
+            self.fast = State(self, PREDICATES)
+            return
         self.cpu.hook_add(UC_HOOK_CODE, self.code)
         self.cpu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.memory)
 
@@ -76,7 +82,9 @@ class Meter:
         self.arg_bytes = 4 * max(0, len(args) - 4)
         cpu.reg_write(UC_ARM_REG_SP, self.end)
         cpu.reg_write(UC_ARM_REG_LR, self.end)
+        if self.fast: self.fast.start(self)
         cpu.emu_start(self.img.syms[name][0], self.end, count=max_instructions)
+        if self.fast: self.fast.finish(self)
         need(cpu.reg_read(UC_ARM_REG_PC) == self.end and cpu.reg_read(UC_ARM_REG_SP) == self.end,
              f"{name} did not return cleanly")
         need(all(cpu.reg_read(reg) == 0xabc00000 + i for i, reg in enumerate(SAVED)),

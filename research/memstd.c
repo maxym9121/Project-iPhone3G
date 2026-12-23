@@ -12,21 +12,28 @@
 
 #include "memstd.h"
 
+#ifdef STREAM_A32
+extern void *mem_copy_a32(void *, const void *, size_t);
+extern void *mem_fill_a32(void *, int, size_t);
+#endif
+
 void *memcpy(void *dst, const void *src, size_t n)
 {
+#ifdef STREAM_A32
+    return mem_copy_a32(dst, src, n);
+#else
     unsigned char *d = dst;
     const unsigned char *s = src;
     while (n--) *d++ = *s++;
     return dst;
+#endif
 }
 
 void *memmove(void *dst, const void *src, size_t n)
 {
     unsigned char *d = dst;
     const unsigned char *s = src;
-    if ((size_t)d - (size_t)s >= n || (size_t)s - (size_t)d >= n) {
-        while (n--) *d++ = *s++;
-    } else if (d < s) {
+    if ((size_t)d - (size_t)s >= n) {
         while (n--) *d++ = *s++;
     } else {
         d += n;
@@ -39,9 +46,13 @@ void *memmove(void *dst, const void *src, size_t n)
 void *memset(void *dst, int value, size_t n)
 {
     unsigned char *d = dst;
+#ifdef STREAM_A32
+    return mem_fill_a32(d, value, n);
+#else
     unsigned char c = (unsigned char)value;
     while (n--) *d++ = c;
     return dst;
+#endif
 }
 
 int memcmp(const void *a, const void *b, size_t n)

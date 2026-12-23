@@ -1,5 +1,6 @@
 """Manifest-driven ARMv6 projects. All paths relative to repository root."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import plistlib
 import re
@@ -84,7 +85,8 @@ class Workspace:
     def compile(self,src,dest,name):
         need(src.suffix in (".c",".m",".cc",".cpp",".mm",".s",".S"),"language")
         flags=["-O0","-g",f"-fdebug-prefix-map={Path.cwd().as_posix()}=/src"] if self.debug else [self.opt or "-Os"]
-        if str(src.as_posix()) in [str(Path(s).as_posix()) for s in self.projects.get(name,{}).get("no_builtin_sources",[])]:
+        if any(src == self.root / item or src == Path(item)
+               for item in self.projects.get(name, {}).get("no_builtin_sources", [])):
             flags+=["-fno-builtin"]
         if src.suffix in (".cpp",".cc",".mm"):
             flags+=["-std=c++11","-nostdinc++","-Wno-stdlibcxx-not-found","-fno-rtti","-fno-threadsafe-statics"]
@@ -126,7 +128,11 @@ class Workspace:
             dst=self.dest(key)
             dst.parent.mkdir(parents=True,exist_ok=True)
             d=self.out/key
-            objs=[self.compile(self.root/src,d/f"{i}.o",key) for i,src in enumerate(p["sources"])]
+            # Independent object paths. Preserve link order for deterministic output.
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                tasks = [pool.submit(self.compile, self.root/src, d/f"{i}.o", key)
+                         for i, src in enumerate(p["sources"])]
+                objs = [task.result() for task in tasks]
             if p["kind"]=="static":
                 dst.write_bytes(static_lib(objs))
             else:

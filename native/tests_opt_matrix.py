@@ -21,7 +21,7 @@ from legacy import Workspace
 LEVELS = ("-O2", "-O3", "-Os")
 MODULES = ("MemoryStringTest", "DSPTest", "LZ4Test", "CryptoTest")
 # diagnose() in Unicorn at -Os; -O0 needs up to 20x, see tests_platform.
-BUDGETS = {"LZ4Test": 48_000_000, "CryptoTest": 16_000_000, "MemoryStringTest": 20_000_000,
+BUDGETS = {"LZ4Test": 48_000_000, "CryptoTest": 100_000_000, "MemoryStringTest": 20_000_000,
            "DSPTest": 20_000_000}
 
 

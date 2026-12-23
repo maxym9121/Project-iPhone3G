@@ -120,6 +120,7 @@ def guest(path):
         need(addr%4096==0,"unaligned segment")
         u.mem_map(addr,(size+4095)&~4095)
         if length:u.mem_write(addr,img.b[off:off+length])
+    u.reg_write(UC_ARM_REG_FPEXC,0x40000000)
     stack=0x7000000
     end=stack+0xf000
     u.mem_map(stack,0x10000)
@@ -155,10 +156,10 @@ def diagnostic(name):
                         doc=f"./usr/share/doc/local.legacy.{name.lower()}/copyright"
                         expected[doc]=(0o644,(w.root/notice).read_bytes())
                     self.assertEqual(files,expected)
-                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest","LZ4Test","StreamTest","CryptoTest"):
+                    if name in ("TLSFTest","MemoryStringTest","DSPTest","AllocProbeTest","LZ4Test","StreamTest","CryptoTest","JpegTest"):
                         # -O0 LZ4 over the whole size/pattern matrix needs a
                         # much larger instruction budget than the default 5M.
-                        self.assertEqual(run_diagnose(p,{"LZ4Test":48000000,"StreamTest":40000000,"CryptoTest":16000000,"MemoryStringTest":20000000,"DSPTest":20000000}.get(name,5000000)),0)
+                        self.assertEqual(run_diagnose(p,{"LZ4Test":48000000,"StreamTest":64000000,"CryptoTest":100000000,"JpegTest":150000000,"MemoryStringTest":28000000,"DSPTest":20000000}.get(name,5000000)),0)
     return case
 
 

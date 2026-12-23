@@ -19,3 +19,6 @@ last.txt
 .env*
 dyld_shared_cache*
 *.crash
+
+/.claude/worktrees/
+/.codex/
