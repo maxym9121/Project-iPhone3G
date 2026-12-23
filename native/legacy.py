@@ -52,10 +52,12 @@ def deb(dest,name,payload):
 
 
 class Workspace:
-    def __init__(self,file,config="release",sdk=None,opt=None):
+    def __init__(self,file,config="release",sdk=None,opt=None,out=None):
         self.root=file.parent
         self.projects=json.loads(file.read_text())
-        self.out=Path("out/platform")/config/self.root.name
+        # `out` isolates research builds (parallel subagents) from the
+        # standard out/platform tree; the default keeps byte-identical paths.
+        self.out=Path(out) if out else Path("out/platform")/config/self.root.name
         self.out.mkdir(parents=True,exist_ok=True)
         self.debug=config=="debug"
         self.opt=opt
