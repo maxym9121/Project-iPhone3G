@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 import hashlib
+import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 os.environ["PYTHONPATH"]=str(Path(".local/runtime").resolve())
 
@@ -17,6 +19,8 @@ def build(config):
             for f in (Path("out/platform")/config/folder).glob("*.deb")}
 
 if __name__=="__main__":
+    if sys.platform == "win32" and shutil.which("gcc"):
+        os.environ.setdefault("FAST_METER", "1")
     run("verify")
     run("tests_image")
     for config in ("release","debug"):
@@ -26,13 +30,15 @@ if __name__=="__main__":
             raise ValueError(f"{config} changed: {set(a.items())^set(b.items())}")
         print(config,len(a),"repeatable packages")
     run("tests_platform")
-    run("tests_memstr")
-    run("tests_memstr_opt")
-    run("tests_opt_matrix")
-    run("tests_dsp")
-    run("tests_alloc")
-    run("tests_lz4")
-    run("tests_stream")
-    run("tests_crypto")
+    run("tests_meter")
+    # Each worker owns a separate output tree. Keep standard platform
+    # consumers serial because they also rebuild shared link stubs.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = [pool.submit(run, "tests_"+name) for name in
+                ("memstr", "opt_matrix", "crypto", "dsp", "memstr_opt", "lz4_hot", "lz4_j5")]
+        for name in ("alloc", "lz4", "stream", "jpeg"):
+            run("tests_"+name)
+        for job in jobs:
+            job.result()
     run("tests_device")
     run("tests_loader")

@@ -23,3 +23,30 @@ gcc -Wall -Wextra -Werror -Os bench.c -o out/bench.exe, затем ./out/bench.e
 
 ## Stage 1.2
 [Манифесты, сборка и проверки](TOOLCHAIN.md). В корне репозитория запустить python native/setup.py, затем python native/suite.py. В ходе работы использовался Python 3.13.9 x64.
+
+## Stage 1.2j
+
+Из корня после установки из native/setup.py использовать PowerShell x64.
+Для измерений нужен GCC x64. Проверка платформы по умолчанию использует
+быстрые колбэки при доступном GCC. Для сравнения с исходным измерителем
+установить FAST_METER=0. Ключи и SDK не требуются.
+
+```powershell
+$env:PYTHONUTF8='1'
+$env:PYTHONPATH='.local/runtime'
+. ./host.ps1
+& ~/miniconda3/python.exe -m unittest
+& ~/miniconda3/python.exe research/check_cryptoarm.py
+& ~/miniconda3/python.exe research/pixman_port/check_host.py
+& ~/miniconda3/python.exe research/collect_jpeg.py
+& ~/miniconda3/python.exe research/gen_jpeg_guest.py --check
+& ~/miniconda3/python.exe native/suite.py
+& ~/miniconda3/python.exe native/unified.py
+& ~/miniconda3/python.exe native/guard.py
+git diff --exit-code -- release
+```
+
+Запускать последовательно. Генератор JPEG обновляет заголовки тестового
+корпуса. Для расширенной проверки деления добавить
+`native/tests_memstr.py --division-stress`. Сценарий телефона и ограничения
+описаны в [отчёте](research/STAGE_12J.md).
