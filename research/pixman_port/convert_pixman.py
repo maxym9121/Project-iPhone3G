@@ -1,12 +1,13 @@
 """One-shot converter: pixman ARMv6 (pixman-arm-simd-asm.S + its two macro
-headers) -> LLVM IAS / Mach-O A32 for the project pipeline, first pass of
-four composite functions (src_0565_8888, src_x888_0565, add_8_8,
-over_8888_8888). See research/vendor/pixman/README.md for the documented
-adaptation list and provenance. Run from the repo root:
+headers) -> LLVM IAS / Mach-O A32 for the project pipeline. Pass 1 (Stage
+1.2i-2) ported four composite functions; pass 2 (Stage 1.2j-2) ports the
+remaining fourteen (18 total). See research/vendor/pixman/README.md for the
+documented adaptation list and provenance. Run from the repo root:
   ~/miniconda3/python.exe -I research/pixman_port/convert_pixman.py
+A rerun must reproduce research/dspvfp_px.s byte-for-byte.
 
 LLVM-IAS facts this converter relies on (all verified with the pinned
-clang 15 against out/exp/pixprobe):
+clang 15 against out/exp/pixprobe and out/exp/j2_dsp/probe):
   - `.altmacro` enables GNU-style `%expr` evaluation in macro arguments,
     including invocations nested inside other macro bodies;
   - macro parameters must be referenced as \\param (bare names are left
@@ -17,25 +18,191 @@ clang 15 against out/exp/pixprobe):
   - literal pools (`ldr =imm` + `.ltorg`) work and the assembler emits
     data-in-code entries, which native/isa.py skips;
   - `.set` symbols may be redefined; `.req`/`.unreq` cycles inside macro
-    bodies work; `ldr rX, [rY, #SYMBOL]` with a negative .set value works.
+    bodies work; `ldr rX, [rY, #SYMBOL]` with a negative .set value works;
+  - conditional multi-register transfers need the modern form
+    `ldmia{cond}`/`stmia{cond}`/`ldmdb{cond}` (GNU's combined
+    `ldm{cond}ia` spellings such as `ldmnedb` are rejected);
+  - `push`/`pop`, `ldrd`, `teqeq`, `smlatt`, `smlabb`, `movcs`, `eors #imm`,
+    `mvns .. asr`, `strh{cond}`, `strb{cond}`, `ldrb{cond}` all assemble.
 """
+import argparse
+import hashlib
 from pathlib import Path
 import re
 
-SRC = Path(r"D:\Project-iPhone3G\.local\vendor_survey\pixman\pixman-arm-simd-asm.S")
-HDR = Path(r"D:\Project-iPhone3G\.local\vendor_survey\pixman\pixman-arm-simd-asm.h")
-OUT = Path(r"D:\Project-iPhone3G\research\dspvfp_px.s")
+ROOT = Path(__file__).resolve().parents[2]
+UPSTREAM = ROOT / ".local/vendor_survey/pixman"
+SRC = UPSTREAM / "pixman-arm-simd-asm.S"
+HDR = UPSTREAM / "pixman-arm-simd-asm.h"
+ASM = UPSTREAM / "pixman-arm-asm.h"
+OUT = ROOT / "research/dspvfp_px.s"
+DIGESTS = {
+    SRC: "83433543f31d5303ff2df6a7d3802c8df9fde70d0fb32d7db10116d0105a2bf7",
+    HDR: "b51b075ca6ad6e936b81dc00a70c15c09585ba8421d3dec7a30d846731d9de37",
+    ASM: "fd886363f34f6c8c2ce2ab11f822da7fef7f72431ddfdbd7cbda92f6efd8f7ea",
+}
 
-# First-pass functions: (macro prefix, upstream symbol, project symbol).
+
+def read_upstream(path):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != DIGESTS[path]:
+        raise ValueError(f"{path.name}: unexpected upstream SHA-256")
+    return data.decode("utf-8")
+
+
+# The eighteen upstream functions in upstream file order. Each entry:
+# (macro prefix, upstream symbol, project symbol, normalized invocation
+# arguments, explicit macro names defined for this function in upstream
+# file order). Functions marked variants=True are additionally emitted a
+# second time as _nopl copies (prefetch distance 0) for the Stage 1.3
+# physical benchmark; Unicorn hook counts cannot choose between them.
 FUNCTIONS = [
-    ("src_0565_8888", "pixman_composite_src_0565_8888_asm_armv6", "_dsp_px_src_0565_8888"),
-    ("src_x888_0565", "pixman_composite_src_x888_0565_asm_armv6", "_dsp_px_src_x888_0565"),
-    ("add_8_8", "pixman_composite_add_8_8_asm_armv6", "_dsp_px_add_8_8"),
-    ("over_8888_8888", "pixman_composite_over_8888_8888_asm_armv6", "_dsp_px_over_8888_8888"),
+    # --- pass 1 (Stage 1.2i-2) ---
+    ("src_0565_8888", "pixman_composite_src_0565_8888_asm_armv6", "_dsp_px_src_0565_8888",
+     "16, 0, 32, FLAG_DST_WRITEONLY | FLAG_BRANCH_OVER, 3,"
+     " src_0565_8888_init, nop_macro, nop_macro,"
+     " src_0565_8888_process_head, src_0565_8888_process_tail",
+     ["src_0565_8888_init", "src_0565_8888_2pixels", "src_0565_8888_1pixel",
+      "src_0565_8888_process_head", "src_0565_8888_process_tail"], False),
+    ("src_x888_0565", "pixman_composite_src_x888_0565_asm_armv6", "_dsp_px_src_x888_0565",
+     "32, 0, 16, FLAG_DST_WRITEONLY | FLAG_BRANCH_OVER |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS |"
+     " FLAG_PROCESS_CORRUPTS_SCRATCH, 3,"
+     " src_x888_0565_init, nop_macro, nop_macro,"
+     " src_x888_0565_process_head, src_x888_0565_process_tail",
+     ["src_x888_0565_init", "src_x888_0565_1pixel", "src_x888_0565_2pixels",
+      "src_x888_0565_process_head", "src_x888_0565_process_tail"], False),
+    ("add_8_8", "pixman_composite_add_8_8_asm_armv6", "_dsp_px_add_8_8",
+     "8, 0, 8, FLAG_DST_READWRITE | FLAG_BRANCH_OVER |"
+     " FLAG_PROCESS_PRESERVES_SCRATCH, 2,"
+     " nop_macro, nop_macro, nop_macro,"
+     " add_8_8_process_head, add_8_8_process_tail",
+     ["add_8_8_8pixels", "add_8_8_4pixels", "add_8_8_process_head",
+      "add_8_8_process_tail"], False),
+    ("over_8888_8888", "pixman_composite_over_8888_8888_asm_armv6", "_dsp_px_over_8888_8888",
+     "32, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER |"
+     " FLAG_PROCESS_CORRUPTS_PSR | FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS, 2,"
+     " over_8888_8888_init, nop_macro, nop_macro,"
+     " over_8888_8888_process_head, over_8888_8888_process_tail",
+     ["over_8888_8888_init", "over_8888_8888_process_head",
+      "over_8888_8888_check_transparent", "over_8888_8888_prepare",
+      "over_8888_8888_1pixel", "over_8888_8888_process_tail"], True),
+    # --- pass 2 (Stage 1.2j-2), upstream file order ---
+    ("src_8888_8888", "pixman_composite_src_8888_8888_asm_armv6", "_dsp_px_src_8888_8888",
+     "32, 0, 32, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_SPILL_LINE_VARS_WIDE |"
+     " FLAG_PROCESS_PRESERVES_SCRATCH, 4, blit_init, nop_macro, nop_macro,"
+     " blit_process_head, nop_macro, blit_inner_loop", [], False),
+    ("src_0565_0565", "pixman_composite_src_0565_0565_asm_armv6", "_dsp_px_src_0565_0565",
+     "16, 0, 16, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_SPILL_LINE_VARS_WIDE |"
+     " FLAG_PROCESS_PRESERVES_SCRATCH, 4, blit_init, nop_macro, nop_macro,"
+     " blit_process_head, nop_macro, blit_inner_loop", [], False),
+    ("src_8_8", "pixman_composite_src_8_8_asm_armv6", "_dsp_px_src_8_8",
+     "8, 0, 8, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_SPILL_LINE_VARS_WIDE |"
+     " FLAG_PROCESS_PRESERVES_SCRATCH, 3, blit_init, nop_macro, nop_macro,"
+     " blit_process_head, nop_macro, blit_inner_loop", [], False),
+    ("src_n_8888", "pixman_composite_src_n_8888_asm_armv6", "_dsp_px_src_n_8888",
+     "0, 0, 32, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_PROCESS_PRESERVES_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_PROCESS_PRESERVES_SCRATCH, 0,"
+     " src_n_8888_init, nop_macro, nop_macro, nop_macro, fill_process_tail",
+     ["src_n_8888_init"], False),
+    ("src_n_0565", "pixman_composite_src_n_0565_asm_armv6", "_dsp_px_src_n_0565",
+     "0, 0, 16, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_PROCESS_PRESERVES_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_PROCESS_PRESERVES_SCRATCH, 0,"
+     " src_n_0565_init, nop_macro, nop_macro, nop_macro, fill_process_tail",
+     ["src_n_0565_init"], False),
+    ("src_n_8", "pixman_composite_src_n_8_asm_armv6", "_dsp_px_src_n_8",
+     "0, 0, 8, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_PROCESS_PRESERVES_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_PROCESS_PRESERVES_SCRATCH, 0,"
+     " src_n_8_init, nop_macro, nop_macro, nop_macro, fill_process_tail",
+     ["src_n_8_init"], False),
+    ("src_x888_8888", "pixman_composite_src_x888_8888_asm_armv6", "_dsp_px_src_x888_8888",
+     "32, 0, 32, FLAG_DST_WRITEONLY | FLAG_COND_EXEC | FLAG_PROCESS_PRESERVES_SCRATCH, 3,"
+     " nop_macro, nop_macro, nop_macro,"
+     " pixman_composite_src_x888_8888_process_head,"
+     " pixman_composite_src_x888_8888_process_tail",
+     ["src_x888_8888_pixel", "pixman_composite_src_x888_8888_process_head",
+      "pixman_composite_src_x888_8888_process_tail"], False),
+    ("over_8888_n_8888", "pixman_composite_over_8888_n_8888_asm_armv6", "_dsp_px_over_8888_n_8888",
+     "32, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS, 2,"
+     " over_8888_n_8888_init, nop_macro, nop_macro,"
+     " over_8888_n_8888_process_head, over_8888_n_8888_process_tail",
+     ["over_8888_n_8888_init", "over_8888_n_8888_process_head",
+      "over_8888_n_8888_1pixel", "over_8888_n_8888_process_tail"], False),
+    ("over_n_8_8888", "pixman_composite_over_n_8_8888_asm_armv6", "_dsp_px_over_n_8_8888",
+     "0, 8, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS, 2,"
+     " over_n_8_8888_init, over_n_8_8888_newline, nop_macro,"
+     " over_n_8_8888_process_head, over_n_8_8888_process_tail",
+     ["over_n_8_8888_init", "over_n_8_8888_newline", "over_n_8_8888_process_head",
+      "over_n_8_8888_1pixel", "over_n_8_8888_process_tail"], True),
+    ("over_reverse_n_8888", "pixman_composite_over_reverse_n_8888_asm_armv6",
+     "_dsp_px_over_reverse_n_8888",
+     "0, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS | FLAG_PROCESS_CORRUPTS_SCRATCH, 3,"
+     " over_reverse_n_8888_init, over_reverse_n_8888_newline, nop_macro,"
+     " over_reverse_n_8888_process_head, over_reverse_n_8888_process_tail",
+     ["over_reverse_n_8888_init", "over_reverse_n_8888_newline",
+      "over_reverse_n_8888_process_head", "over_reverse_n_8888_1pixel",
+      "over_reverse_n_8888_tail", "over_reverse_n_8888_process_tail"], True),
+    ("over_white_8888_8888_ca", "pixman_composite_over_white_8888_8888_ca_asm_armv6",
+     "_dsp_px_over_white_8888_8888_ca",
+     "0, 32, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS | FLAG_PROCESS_CORRUPTS_SCRATCH, 2,"
+     " over_white_8888_8888_ca_init, nop_macro, over_white_8888_8888_ca_cleanup,"
+     " over_white_8888_8888_ca_process_head, over_white_8888_8888_ca_process_tail",
+     ["over_white_8888_8888_ca_init", "over_white_8888_8888_ca_cleanup",
+      "over_white_8888_8888_ca_combine", "over_white_8888_8888_ca_1pixel_head",
+      "over_white_8888_8888_ca_1pixel_tail", "over_white_8888_8888_ca_2pixels_head",
+      "over_white_8888_8888_ca_2pixels_tail", "over_white_8888_8888_ca_process_head",
+      "over_white_8888_8888_ca_process_tail"], False),
+    ("over_n_8888_8888_ca", "pixman_composite_over_n_8888_8888_ca_asm_armv6_helper",
+     "_dsp_px_over_n_8888_8888_ca_helper",
+     "0, 32, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS | FLAG_PROCESS_CORRUPTS_SCRATCH |"
+     " FLAG_PROCESS_CORRUPTS_WK0, 2,"
+     " over_n_8888_8888_ca_init, nop_macro, over_n_8888_8888_ca_cleanup,"
+     " over_n_8888_8888_ca_process_head, over_n_8888_8888_ca_process_tail",
+     ["over_n_8888_8888_ca_init", "over_n_8888_8888_ca_cleanup",
+      "over_n_8888_8888_ca_1pixel_head", "over_n_8888_8888_ca_1pixel_tail",
+      "over_n_8888_8888_ca_process_head", "over_n_8888_8888_ca_process_tail"], False),
+    ("in_reverse_8888_8888", "pixman_composite_in_reverse_8888_8888_asm_armv6",
+     "_dsp_px_in_reverse_8888_8888",
+     "32, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_CORRUPTS_PSR |"
+     " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS | FLAG_PROCESS_CORRUPTS_SCRATCH |"
+     " FLAG_NO_PRELOAD_DST, 2,"
+     " in_reverse_8888_8888_init, nop_macro, nop_macro,"
+     " in_reverse_8888_8888_process_head, in_reverse_8888_8888_process_tail",
+     ["in_reverse_8888_8888_init", "in_reverse_8888_8888_head",
+      "in_reverse_8888_8888_process_head", "in_reverse_8888_8888_1pixel",
+      "in_reverse_8888_8888_tail", "in_reverse_8888_8888_process_tail"], False),
+    ("over_n_8888", "pixman_composite_over_n_8888_asm_armv6", "_dsp_px_over_n_8888",
+     "0, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER | FLAG_PROCESS_DOES_STORE, 2,"
+     " over_n_8888_init, nop_macro, nop_macro,"
+     " over_n_8888_process_head, over_n_8888_process_tail",
+     ["over_n_8888_init", "over_n_8888_process_head", "over_n_8888_1pixel",
+      "over_n_8888_process_tail"], True),
 ]
 
+# Macros shared by several functions, emitted once each (upstream order).
+SHARED = ["blit_init", "blit_process_head", "blit_inner_loop",
+          "fill_process_tail", "mul_8888_8"]
+
+# The solid-CA dispatch: upstream defines a tiny entry that tail-branches
+# to over_white when the solid color is -1 (white) and otherwise falls
+# through into the generate_composite_function helper (upstream keeps the
+# comment "# else drop through..."; .endfunc dropped as everywhere else).
+CA_DISPATCH = """\
+pixman_asm_function _dsp_px_over_n_8888_8888_ca
+        ldr     ip, [sp]
+        cmp     ip, #-1
+        beq     _dsp_px_over_white_8888_8888_ca
+        /* else drop through... */
+generate_composite_function _dsp_px_over_n_8888_8888_ca_helper, {args}
+"""
+
 # GNU combined mnemonics our pinned IAS rejects (order of suffix letters).
-COMBINED = [(r"\badceqs\b", "adcseq")]
+COMBINED = [(r"\badceqs\b", "adcseq"), (r"\bldmnedb\b", "ldmdbne")]
 
 REDESIGNED = {
     "pixldst": """\
@@ -47,29 +214,21 @@ REDESIGNED = {
         \\op\\cond    WK\\reg2, [\\base], #4
         \\op\\cond    WK\\reg3, [\\base], #4
   .else
-        \\opm \\base!, {WK\\reg0, WK\\reg1, WK\\reg2, WK\\reg3}
+        \\opm\\cond \\base!, {WK\\reg0, WK\\reg1, WK\\reg2, WK\\reg3}
   .endif
  .elseif \\numbytes == 8
   .if \\unaligned == 1
         \\op\\cond    WK\\reg0, [\\base], #4
         \\op\\cond    WK\\reg1, [\\base], #4
   .else
-        \\opm \\base!, {WK\\reg0, WK\\reg1}
+        \\opm\\cond \\base!, {WK\\reg0, WK\\reg1}
   .endif
  .elseif \\numbytes == 4
         \\op\\cond    WK\\reg0, [\\base], #4
  .elseif \\numbytes == 2
-  .ifc "\\cond",""
-        \\op WK\\reg0, [\\base], #2
-  .else
-   .error "conditional halfword pixldst is unreachable: FLAG_BRANCH_OVER"
-  .endif
+        \\op\\cond WK\\reg0, [\\base], #2
  .elseif \\numbytes == 1
-  .ifc "\\cond",""
-        \\op WK\\reg0, [\\base], #1
-  .else
-   .error "conditional byte pixldst is unreachable: FLAG_BRANCH_OVER"
-  .endif
+        \\op\\cond WK\\reg0, [\\base], #1
  .else
   .error "unsupported size: numbytes"
  .endif
@@ -104,23 +263,23 @@ REDESIGNED = {
     "pixst_baseupdated": """\
 .macro pixst_baseupdated cond, numbytes, reg0, reg1, reg2, reg3, base
  .if \\numbytes == 16
+  .ifc "\\cond",""
         stmdb \\base, {WK\\reg0, WK\\reg1, WK\\reg2, WK\\reg3}
+  .else
+   .error "conditional stmdb is unreachable: FLAG_BRANCH_OVER"
+  .endif
  .elseif \\numbytes == 8
+  .ifc "\\cond",""
         stmdb \\base, {WK\\reg0, WK\\reg1}
+  .else
+   .error "conditional stmdb is unreachable: FLAG_BRANCH_OVER"
+  .endif
  .elseif \\numbytes == 4
         str\\cond WK\\reg0, [\\base, #-4]
  .elseif \\numbytes == 2
-  .ifc "\\cond",""
-        strh WK\\reg0, [\\base, #-2]
-  .else
-   .error "conditional halfword pixst_baseupdated is unreachable: FLAG_BRANCH_OVER"
-  .endif
+        strh\\cond WK\\reg0, [\\base, #-2]
  .elseif \\numbytes == 1
-  .ifc "\\cond",""
-        strb WK\\reg0, [\\base, #-1]
-  .else
-   .error "conditional byte pixst_baseupdated is unreachable: FLAG_BRANCH_OVER"
-  .endif
+        strb\\cond WK\\reg0, [\\base, #-1]
  .else
   .error "unsupported size: numbytes"
  .endif
@@ -230,9 +389,10 @@ def fix_upstream_quirks(body):
     return out
 
 
-def main():
-    hdr_text = strip_comments(HDR.read_text(encoding="utf-8"))
-    src_text = strip_comments(SRC.read_text(encoding="utf-8"))
+def generate():
+    src = read_upstream(SRC)
+    hdr_text = strip_comments(read_upstream(HDR))
+    src_text = strip_comments(src)
     h_blocks = parse_macros(hdr_text)
     s_blocks = parse_macros(src_text)
 
@@ -240,22 +400,12 @@ def main():
     genfn = h_blocks["generate_composite_function"][1]
     genfn = re.sub(r"#ifdef DEBUG_PARAMS.*?#endif\n?", "", "\n".join(genfn), flags=re.S).splitlines()
 
-    parts = ["""\
-/* pixman ARMv6 composite kernels, first pass of four, ported to the
- * project Mach-O pipeline (LLVM IAS / ld64 / ldid, ARM1176, A32).
- *
- * Copyright © 2012 Raspberry Pi Foundation
- * Copyright © 2012 RISC OS Open Ltd
- *
- * Permission to use, copy, modify, distribute, and sell this software and its
- * documentation for any purpose is hereby granted without fee, provided that
- * the above copyright notice appear in all copies and that both that
- * copyright notice and this permission notice appear in supporting
- * documentation, and that the name of the copyright holders not be used in
- * advertising or publicity pertaining to distribution of the software without
- * specific, written prior permission.  The copyright holders make no
- * representations about the suitability of this software for any purpose.  It
- * is provided "as is" without express or implied warranty.
+    # Keep both complete upstream notices, including the warranty clauses.
+    parts = [text.split("*/", 1)[0] + "*/" for text in (src, read_upstream(ASM))]
+    parts += ["""\
+/* pixman ARMv6 composite kernels, all eighteen functions (pass 1: four,
+ * Stage 1.2i-2; pass 2: the remaining fourteen, Stage 1.2j-2), ported to
+ * the project Mach-O pipeline (LLVM IAS / ld64 / ldid, ARM1176, A32).
  *
  * Provenance (MIT, see research/vendor/pixman/README.md):
  *   upstream: pixman-arm-simd-asm.S + pixman-arm-simd-asm.h +
@@ -274,18 +424,23 @@ def main():
  *     substitute them bare even under .altmacro;
  *   - pixldst/pixld/pixst/pixst_baseupdated carry whole mnemonics in
  *     parameters (op/opm) instead of GNU `op&m&cond&ia` letter glue;
- *     halfword/byte store paths assert cond==\"\" (every remaining path
- *     of the four functions runs under FLAG_BRANCH_OVER, which emits
- *     the guarded code unconditionally behind branches);
- *   - stm&cond&db multi-register store form emitted as stmdb (cond is
- *     always empty on the reachable paths);
- *   - combined GNU mnemonics split: adceqs -> adcseq;
+ *     conditional multi-register transfers use the modern LLVM spelling
+ *     ldmia{cond}/stmia{cond} (GNU's ldm{cond}ia is rejected); the
+ *     conditional stmdb paths stay asserted empty because every
+ *     FLAG_DST_READWRITE function runs under FLAG_BRANCH_OVER;
+ *   - combined GNU mnemonics split: adceqs -> adcseq, ldmnedb -> ldmdbne;
  *   - ELF-only directives dropped (.func/.endfunc/.type/.size/.hidden,
  *     .arch armv6/.object_arch armv4 kept implicit via -mcpu flag);
  *   - the over_8888_8888 per-pixel loop passes the stride counter as
  *     %(PROCESS_OFF) (forced GNU %eval, LLVM evaluates %expr only in
  *     argument positions);
- *   - symbols renamed: pixman_composite_<op>_asm_armv6 -> _dsp_px_<op>.
+ *   - symbols renamed: pixman_composite_<op>_asm_armv6 -> _dsp_px_<op>;
+ *     the solid-CA entry keeps upstream's dispatch prologue (color == -1
+ *     tail-branches to over_white) and generates the body as
+ *     _dsp_px_over_n_8888_8888_ca_helper;
+ *   - _nopl copies of four cache-resident kernels are emitted with
+ *     prefetch distance 0 (PREFETCH_TYPE_NONE) as separate symbols for
+ *     the Stage 1.3 physical benchmark.
  */
     .text
     .arm
@@ -341,38 +496,44 @@ def main():
             decl, body = h_blocks[name]
         parts.append(render_macro(decl, body))
 
-    for prefix, upstream, project in FUNCTIONS:
-        for mname in [n for n in s_blocks if n.startswith(prefix + "_")]:
+    for name in SHARED:
+        decl, body = s_blocks[name]
+        parts.append(render_macro(decl, fix_upstream_quirks(body)))
+
+    for prefix, upstream, project, args, macros, variants in FUNCTIONS:
+        for mname in macros:
             decl, body = s_blocks[mname]
             parts.append(render_macro(decl, fix_upstream_quirks(body)))
 
     # normalized generate_composite_function invocations (comments dropped,
     # argument separators normalized to commas, symbols renamed)
-    for prefix, upstream, project in FUNCTIONS:
-        args = {
-            "src_0565_8888": "16, 0, 32, FLAG_DST_WRITEONLY | FLAG_BRANCH_OVER, 3,"
-                             " src_0565_8888_init, nop_macro, nop_macro,"
-                             " src_0565_8888_process_head, src_0565_8888_process_tail",
-            "src_x888_0565": "32, 0, 16, FLAG_DST_WRITEONLY | FLAG_BRANCH_OVER |"
-                             " FLAG_PROCESS_DOES_STORE | FLAG_SPILL_LINE_VARS |"
-                             " FLAG_PROCESS_CORRUPTS_SCRATCH, 3,"
-                             " src_x888_0565_init, nop_macro, nop_macro,"
-                             " src_x888_0565_process_head, src_x888_0565_process_tail",
-            "add_8_8": "8, 0, 8, FLAG_DST_READWRITE | FLAG_BRANCH_OVER |"
-                       " FLAG_PROCESS_PRESERVES_SCRATCH, 2,"
-                       " nop_macro, nop_macro, nop_macro,"
-                       " add_8_8_process_head, add_8_8_process_tail",
-            "over_8888_8888": "32, 0, 32, FLAG_DST_READWRITE | FLAG_BRANCH_OVER |"
-                              " FLAG_PROCESS_CORRUPTS_PSR | FLAG_PROCESS_DOES_STORE |"
-                              " FLAG_SPILL_LINE_VARS, 2,"
-                              " over_8888_8888_init, nop_macro, nop_macro,"
-                              " over_8888_8888_process_head, over_8888_8888_process_tail",
-        }[prefix]
-        parts.append(f"generate_composite_function {project}, {args}\n")
+    for prefix, upstream, project, args, macros, variants in FUNCTIONS:
+        if prefix == "over_n_8888_8888_ca":
+            parts.append(CA_DISPATCH.format(args=args))
+        else:
+            parts.append(f"generate_composite_function {project}, {args}\n")
+        if variants:
+            # the prefetch distance is the argument right before the init
+            # macro; the _nopl copy sets it to 0 (PREFETCH_TYPE_NONE)
+            nopl_args = re.sub(r", (\d+), ((?:nop_macro|blit_init|[a-z_0-9]+_init)),",
+                               lambda m: ", 0, %s," % m.group(2), args, count=1)
+            parts.append(f"generate_composite_function {project}_nopl, {nopl_args}\n")
 
-    OUT.write_text("\n".join(parts), encoding="utf-8")
-    print(f"wrote {OUT} ({len(OUT.read_text().splitlines())} lines)")
+    lines = "\n".join(parts).splitlines()
+    return ("\n".join(line.rstrip() for line in lines).rstrip() + "\n").encode("utf-8")
+
+
+def check_generated():
+    if generate() != OUT.read_bytes():
+        raise ValueError(f"{OUT}: mismatched Pixman assembly")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare without rewriting")
+    if parser.parse_args().check:
+        check_generated()
+        print("Pixman assembly reproduced byte-for-byte")
+    else:
+        OUT.write_bytes(generate())
+        print(f"wrote {OUT}")

@@ -59,7 +59,8 @@
       "../research/dspvfp_px.c",
       "../research/dspvfp_px.s"
     ],
-    "libs": []
+    "libs": [],
+    "copyright": "../research/vendor/pixman/NOTICES.txt"
   },
   "LZ4Test": {
     "kind": "console",
