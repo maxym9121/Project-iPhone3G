@@ -563,7 +563,8 @@ class CryptoOsslAsmGuestNumbers(unittest.TestCase):
         from guest_metrics import Meter
         from legacy import Workspace
         from pathlib import Path as P
-        w = Workspace(P("diagnostics/projects.json"), "release")
+        w = Workspace(P("diagnostics/projects.json"), "release",
+                      out="out/exp/j1_crypto/pins")
         cls.meter = Meter(w.build("CryptoTest"))
         cls.bounds = [(va, va + size, bool(prot & 2))
                       for (va, size), (_, _, _, prot) in zip(cls.meter.img.vm, cls.meter.img.segs)
@@ -576,8 +577,12 @@ class CryptoOsslAsmGuestNumbers(unittest.TestCase):
         return self.meter.metrics()["code_hooks"]
 
     def test_official_vectors_pass_and_pinned(self):
-        self.assertEqual(self.meter.call("__crypto_ossl_selftest", (), self.bounds)[0], 0)
-        self.assertEqual(self.probe_hooks("__crypto_ossl_selftest"), 21587)
+        # 21,587 covered AES and ChaCha alone. The 1.2j selftest also runs
+        # SHA, Poly1305, GHASH, CTR and GCM (including portable references).
+        result, _ = self.meter.call("__crypto_ossl_selftest", (), self.bounds,
+                                    max_instructions=8_000_000)
+        self.assertEqual(result, 0)
+        self.assertEqual(self.meter.metrics()["code_hooks"], 6_477_209)
 
     def test_aes_block_numbers_pinned_and_faster_than_c(self):
         self.assertEqual(self.meter.call("__crypto_ossl_aes128_roundtrip", (), self.bounds)[0], 1813)

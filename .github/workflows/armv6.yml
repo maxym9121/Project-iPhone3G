@@ -19,4 +19,7 @@ jobs:
       - run: python native/guard.py
       - run: python native/setup.py
       - run: python native/suite.py
+      - run: python research/tests_research.py CryptoOsslAsmGuestNumbers
+        env:
+          PYTHONPATH: .local/runtime
       - run: git diff --exit-code -- release

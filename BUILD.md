@@ -41,6 +41,7 @@ $env:PYTHONPATH='.local/runtime'
 & ~/miniconda3/python.exe research/collect_jpeg.py
 & ~/miniconda3/python.exe research/gen_jpeg_guest.py --check
 & ~/miniconda3/python.exe native/suite.py
+& ~/miniconda3/python.exe research/tests_research.py CryptoOsslAsmGuestNumbers
 & ~/miniconda3/python.exe native/unified.py
 & ~/miniconda3/python.exe native/guard.py
 git diff --exit-code -- release
@@ -50,3 +51,10 @@ git diff --exit-code -- release
 корпуса. Для расширенной проверки деления добавить
 `native/tests_memstr.py --division-stress`. Сценарий телефона и ограничения
 описаны в [отчёте](research/STAGE_12J.md).
+
+Для полного ретроспективного прогона запускать также
+`& ~/miniconda3/python.exe research/tests_research.py` с тем же PYTHONPATH.
+Эта команда включает тесты ранее извлечённых образов при наличии локальных
+данных, повторно создаёт производные файлы под .local/work и требует
+работающего tmpfile() у хостовой библиотеки C. Использовать только локально,
+не передавать .local или соответствующие журналы в CI.
