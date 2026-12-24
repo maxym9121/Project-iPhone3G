@@ -5,7 +5,7 @@
  *
  * Memory: the context keeps the portable AES schedule AND the OpenSSL
  * armv4 schedule (both variants are required on the same vectors for the
- * asm==C equality checks), plus the 256-byte Htable — 1000 bytes total
+ * asm==C equality checks), plus the 256-byte Htable — 1008 bytes total
  * (vs 244/488/64 of the ciphers alone); growth documented in the vendor
  * README and STATUS.
  *
